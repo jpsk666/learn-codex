@@ -138,7 +138,7 @@ for (const call of calls) {                 // 一轮可能有好几个 function
 - **原子性（atomicity）**：教学版先把**整个补丁解析完**（`parsePatch`），再在内存里算出每个文件的最终形态，**全部校验通过才落盘**。任何一个文件的上下文对不上，整个补丁被拒绝——磁盘上要么全是新内容，要么一个字节没动，绝不留写了一半的文件。
 - **失败可恢复（failure recovery）**：每个 `Update File` 的 hunk 都要先在文件当前内容里**找到上下文**才替换。找不到？返回一条精确的错误（`Error: context not found in <path>`），模型下一轮拿着这条错误重试，而不是对着一个被改坏的文件发呆。
 
-离线 demo 里你能同时看到这两种结局：第一轮补丁干净落地，第二轮补丁的上下文对不上、被整体拒绝，紧接着的 `read_file` 证明文件原封不动。
+使用配置的模型观察本节机制，工具调用和输出取决于实际任务。
 
 ---
 
@@ -146,19 +146,19 @@ for (const call of calls) {                 // 一轮可能有好几个 function
 
 > **教学 demo 提示**：代码会在当前目录创建 `agent_scratch/` 并读写里面的文件。建议在临时测试目录里运行，避免碰真实项目。s03/s04 会给它加上审批和沙箱。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，内置的离线脚本模型会在**同一轮** fan-out 出多个工具调用（两次），让你清楚看到 dispatch map 按名字路由每个调用。第二轮还会演示补丁的两种结局：一个干净落地，一个因上下文对不上被整体拒绝。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s02_tool_use/code.ts                # 离线 demo 模型
+npx tsx s02_tool_use/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s02_tool_use/code.ts   # 真实模型
 ```
 
@@ -168,7 +168,7 @@ OPENAI_API_KEY=sk-... npx tsx s02_tool_use/code.ts   # 真实模型
 2. `Read README.md and summarize this project in a new file SUMMARY.md`（read + write）
 3. `Use a patch to add a "Usage" section to SUMMARY.md`（apply_patch）
 
-观察重点：模型什么时候只调一个工具、什么时候一轮调多个？每个调用是怎么被按名字路由到对应函数的？离线第二轮的两个 `apply_patch`，为什么一个成功、一个被整体拒绝且文件原封不动？
+使用配置的模型观察本节机制，工具调用和输出取决于实际任务。
 
 ---
 

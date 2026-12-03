@@ -90,21 +90,21 @@ Assembled, the model's typical trajectory is: `update_plan` (all pending) → `s
 
 ## Try It
 
-> **Teaching demo note**: the offline demo creates and runs a `hello.ts` in the current directory. Run it in a scratch directory, or delete the file afterwards.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, the chapter's built-in offline model acts out the whole "plan → work the steps → check them off" flow.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s05_plan_tool/code.ts                # offline demo model
+npx tsx s05_plan_tool/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s05_plan_tool/code.ts   # real model
 ```
 

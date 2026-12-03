@@ -22,7 +22,7 @@
  *
  * Run it (self-running narrated demo):
  *     npm install
- *     npx tsx s15_agent_teams/code.ts                       # offline demo
+ *     npx tsx s15_agent_teams/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s15_agent_teams/code.ts # real model
  */
 
@@ -32,8 +32,8 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
@@ -135,7 +135,7 @@ const TOOLS = [
   },
 ];
 
-// ── Model adapter (same shape as s01), scripted per role when offline ───────
+// ── Model adapter (same shape as s01) ───────
 type OutputItem = {
   type: string;
   id?: string;
@@ -146,66 +146,16 @@ type OutputItem = {
 };
 
 async function callModel(input: unknown[], role: string): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        `You are the '${role}' on a two-agent team. Use your tools, coordinate ` +
-        `over send_message / wait_inbox, and keep replies to one line.`,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, role);
-}
-
-const call = (id: string, name: string, args: object): OutputItem => ({
-  type: "function_call",
-  id,
-  call_id: id,
-  name,
-  arguments: JSON.stringify(args),
-});
-const text = (t: string): OutputItem[] => [
-  { type: "message", content: [{ type: "output_text", text: `[offline demo] ${t}` }] },
-];
-
-// The researcher gathers notes, hands them to the writer, then signs off.
-function offlineModel(input: unknown[], role: string): OutputItem[] {
-  const done = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (role === "researcher") {
-    if (done === 0) return [call("r1", "gather_notes", { topic: "the agent loop" })];
-    if (done === 1)
-      return [
-        call("r2", "send_message", {
-          to: "writer",
-          content:
-            "Findings: an agent loop = while the model calls tools, run them and " +
-            "feed results back; it stops when no tool call remains.",
-        }),
-      ];
-    return text("researcher: notes sent to writer — my part is done.");
-  }
-  // writer
-  if (done === 0) return [call("w1", "wait_inbox", {})];
-  if (done === 1) {
-    const findings = String(
-      (input.find((i) => (i as { type?: string }).type === "function_call_output") as {
-        output?: string;
-      })?.output ?? ""
-    );
-    return [
-      call("w2", "write_file", {
-        filename: "agent-loop.md",
-        content: `# The Agent Loop\n\n${findings}\n\n— written by the writer teammate\n`,
-      }),
-    ];
-  }
-  if (done === 2)
-    return [call("w3", "send_message", { to: "researcher", content: "Doc written: agent-loop.md" })];
-  return text("writer: doc saved and researcher notified — done.");
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      `You are the '${role}' on a two-agent team. Use your tools, coordinate ` +
+      `over send_message / wait_inbox, and keep replies to one line.`,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── NEW in s15: one teammate = its OWN context + its OWN loop ───────────────
@@ -261,9 +211,7 @@ async function teammate(name: string, role: string, task: string, scratch: strin
 async function main(): Promise<void> {
   console.log("s15: Teammate Mailboxes (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Two teammates split a task over mailboxes.\n"
-      : `Model: ${MODEL}. Two teammates split a task over mailboxes.\n`
+    `Model: ${MODEL}. Two teammates split a task over mailboxes.\n`
   );
 
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "s15-team-"));

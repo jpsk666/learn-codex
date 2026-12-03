@@ -129,7 +129,7 @@ class McpServer {
 }
 ```
 
-**核心洞察**：整个 demo 的「点题」在最后一行——MCP 门用 `codex-reply` 去续的，是 **CLI 门（Door 1）刚开的那个 thread**（`thr_1`）。三个前端（进程内 CLI、隔线的 app-server、被调用的 mcp-server）共用同一个 `CodexEngine` 和同一份会话存储，所以谁都能接着谁的会话往下跑。**变的从来不是 loop，而是「loop 住在哪个进程、隔着哪种传输、被谁驱动」**。离线 demo 里你能看到：`thread=thr_1` 先被 CLI 推进到 4 个 item，再被 MCP 推进到 6 个——证明它真的是同一个引擎、同一条 thread。
+**核心洞察**：整个 demo 的「点题」在最后一行——MCP 门用 `codex-reply` 去续的，是 **CLI 门（Door 1）刚开的那个 thread**（`thr_1`）。三个前端（进程内 CLI、隔线的 app-server、被调用的 mcp-server）共用同一个 `CodexEngine` 和同一份会话存储，所以谁都能接着谁的会话往下跑。**变的从来不是 loop，而是「loop 住在哪个进程、隔着哪种传输、被谁驱动」**。
 
 ---
 
@@ -137,25 +137,25 @@ class McpServer {
 
 > **教学 demo 提示**：代码只在系统临时目录（`os.tmpdir()`）造一个带 `README.md`/`app.ts 的「工作区」，不碰你的项目。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置脚本化模型驱动 loop——它会先跑一条 shell，再回一条**自报 thread id、轮次、model/sandbox/approval** 的消息，让你看清每扇门的设置都进了同一个引擎。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s27_codex_service_surfaces/code.ts                       # 离线 demo：三扇门驱动同一引擎
+npx tsx s27_codex_service_surfaces/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s27_codex_service_surfaces/code.ts # 真实模型
 ```
 
 试试这些实验：
 
-1. 直接跑，看三扇门各自打印的 `[offline demo]` 行：门 1 是 `sandbox=workspace-write`、门 2 被 `thread/start` 配成 `sandbox=read-only`、门 3 的 `codex` 工具传了 `approval-policy=never`——**同一引擎，各自带配置**。
+1. 直接跑，看三扇门各自打印的 `[model run]` 行：门 1 是 `sandbox=workspace-write`、门 2 被 `thread/start` 配成 `sandbox=read-only`、门 3 的 `codex` 工具传了 `approval-policy=never`——**同一引擎，各自带配置**。
 2. 盯住最后一步：`codex-reply` 续的是 `thr_1`（门 1 开的 thread），它的「turn 2、6 个 item」证明会话存储是共享的。
 3. 用真实 key 跑一遍：引擎、三个前端、事件流一字未改，只是 `callModel` 换成了真的 Responses 调用——`codex-reply` 续会话的行为不变。
 

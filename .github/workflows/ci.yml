@@ -7,7 +7,7 @@ on:
 
 jobs:
   chapters:
-    name: Type-check & smoke-test chapters
+    name: Type-check & syntax-check chapters
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - name: Type-check all chapters
         run: npx tsc --noEmit
-      - name: Offline smoke test (all chapters)
+      - name: Syntax checks (all chapters)
         run: npx tsx scripts/run-all.ts
 
   web:

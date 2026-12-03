@@ -23,7 +23,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s11_error_recovery/code.ts          # offline demo: the model FAILS 3x first
+ *     npx tsx s11_error_recovery/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s11_error_recovery/code.ts   # real model
  */
 
@@ -33,7 +33,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent in ${CWD}. Use the shell tool to solve the task. Act, don't explain.`;
@@ -115,20 +114,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── NEW in s11: the recovery wrapper around callModel ──────────────────────
@@ -148,7 +144,7 @@ async function callModelWithRecovery(input: unknown[]): Promise<OutputItem[]> {
           if (rateLimitRetries++ < MAX_RATE_LIMIT_RETRIES) {
             const delay = backoffDelay(rateLimitRetries);
             console.log(`\x1b[33m[recovery] rate-limit → retry ${rateLimitRetries}/${MAX_RATE_LIMIT_RETRIES} after ~${Math.round(delay)}ms (backoff + jitter)\x1b[0m`);
-            await sleep(OFFLINE ? Math.min(delay, 400) : delay); // offline caps the wait to stay snappy
+            await sleep(delay);
             continue;
           }
           break;
@@ -163,7 +159,7 @@ async function callModelWithRecovery(input: unknown[]): Promise<OutputItem[]> {
         default:
           if (unknownRetries++ < MAX_UNKNOWN_RETRIES) {
             console.log(`\x1b[33m[recovery] unknown error → retry ${unknownRetries}/${MAX_UNKNOWN_RETRIES}\x1b[0m`);
-            await sleep(OFFLINE ? 200 : backoffDelay(unknownRetries));
+            await sleep(backoffDelay(unknownRetries));
             continue;
           }
       }
@@ -171,45 +167,6 @@ async function callModelWithRecovery(input: unknown[]): Promise<OutputItem[]> {
       throw err;
     }
   }
-}
-
-// ── Offline demo: a scripted model that FAILS three classified ways first ───
-function apiError(status: number, message: string, code?: string): Error & { status: number; code?: string } {
-  const e = new Error(message) as Error & { status: number; code?: string };
-  e.status = status;
-  if (code) e.code = code;
-  return e;
-}
-
-const failScript: Array<() => never> = OFFLINE
-  ? [
-      () => { throw apiError(429, "429 Too Many Requests: rate limit reached"); },
-      () => { throw apiError(529, "529 The model is overloaded, retry later"); },
-      () => { throw apiError(413, "Your prompt exceeded the maximum context length", "context_length_exceeded"); },
-    ]
-  : [];
-
-function offlineModel(input: unknown[]): OutputItem[] {
-  if (failScript.length > 0) failScript.shift()!(); // each model attempt pops one failure
-
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    return [{
-      type: "function_call", id: "call_1", call_id: "call_1", name: "shell",
-      arguments: JSON.stringify({ command: "ls -la" }),
-    }];
-  }
-  return [{
-    type: "message",
-    content: [{
-      type: "output_text",
-      text:
-        `[offline demo] The model call failed 3 times before succeeding: 429 + 529 (retried ` +
-        `with exponential backoff), then a context-overflow (reactive compact, then retry). Only ` +
-        `after recovering did it run the shell tool and finish. Set OPENAI_API_KEY for a real ` +
-        `model — the recovery wrapper stays exactly the same.`,
-    }],
-  }];
 }
 
 // ── The agent loop: identical to s01, only the model call is wrapped ────────
@@ -244,9 +201,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s11: Classified Error Recovery (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo (no key). The model call will FAIL 3 times first — watch the recovery. q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
 
   // An async-iterator REPL: robust whether stdin is interactive or a closed
@@ -254,15 +209,6 @@ async function main(): Promise<void> {
   // close the interface between prompts).
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
   const thread: unknown[] = [];
-  // Seed a little prior history so the reactive compact has something to drop.
-  if (OFFLINE) {
-    thread.push(
-      { role: "user", content: "(earlier) sketch a plan" },
-      { role: "assistant", content: "(earlier) drafted a 3-step plan" },
-      { role: "user", content: "(earlier) refine step 2" },
-      { role: "assistant", content: "(earlier) refined step 2" },
-    );
-  }
 
   process.stdout.write("\x1b[36ms11 >> \x1b[0m");
   for await (const line of rl) {

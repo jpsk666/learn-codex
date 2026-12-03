@@ -21,7 +21,7 @@
  * result back) and some are *action* tools (the harness drives a browser or the
  * desktop itself). This chapter extends the s02 registry to model all of them.
  *
- * Run it (offline, no key needed — a scripted model drives the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s25_builtin_tools/code.ts
  *     OPENAI_API_KEY=sk-... npx tsx s25_builtin_tools/code.ts   # real model
@@ -31,8 +31,6 @@ import OpenAI from "openai";
 import { mkdtempSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 type OutputItem = {
   type: string;
@@ -190,48 +188,21 @@ function registerBuiltinTools(reg: ToolRegistry): void {
   });
 }
 
-// ── Model adapter: real Responses API, or a scripted offline stand-in ───────
-const openai = OFFLINE ? null : new OpenAI();
+// ── Model adapter: Responses API ───────
+const openai = new OpenAI();
 const registry = new ToolRegistry();
 registerBuiltinTools(registry);
 
 async function callModel(thread: OutputItem[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: process.env.MODEL_ID ?? "gpt-5-codex",
-      instructions:
-        "You are Codex. You have multimodal + action tools beyond the shell: web_search, " +
-        "view_image, image_generation, browser_use, computer_use. Use them, act, don't explain.",
-      input: thread as never,
-      tools: registry.functionTools(),
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(thread);
-}
-
-// Offline stand-in: walk a fixed script that calls each builtin tool once, then
-// answer. This is what lets the demo run end-to-end with no API key.
-function offlineModel(thread: OutputItem[]): OutputItem[] {
-  const ran = thread.filter((i) => i.type === "function_call_output").length;
-  const script: { name: string; arguments: string }[] = [
-    { name: "web_search", arguments: JSON.stringify({ query: "latest TypeScript release highlights" }) },
-    { name: "view_image", arguments: JSON.stringify({ path: "screenshot.png" }) },
-    { name: "browser_use", arguments: JSON.stringify({ action: "navigate", target: "https://devblogs.microsoft.com/typescript/" }) },
-    { name: "image_generation", arguments: JSON.stringify({ prompt: "hero banner for a TS 5.9 release post" }) },
-    { name: "computer_use", arguments: JSON.stringify({ action: "screenshot" }) },
-  ];
-  if (ran < script.length) {
-    const c = script[ran];
-    return [{ type: "function_call", id: `c${ran}`, call_id: `c${ran}`, name: c.name, arguments: c.arguments }];
-  }
-  const text =
-    "[offline demo] Done. I searched the live web (hosted `web_search`, no per-call approval), " +
-    "looked at screenshot.png (view_image / the -i flag), drove a real browser over CDP (browser_use), " +
-    "generated hero.png (hosted image_generation), and read the desktop (computer_use). " +
-    "None of these touched the shell — the registry from s02 just grew new kinds of tools. " +
-    "Set OPENAI_API_KEY for a real model; the registry and dispatch are identical.";
-  return [{ type: "message", content: [{ type: "output_text", text }] }];
+  const resp = await openai.responses.create({
+    model: process.env.MODEL_ID ?? "gpt-5-codex",
+    instructions:
+      "You are Codex. You have multimodal + action tools beyond the shell: web_search, " +
+      "view_image, image_generation, browser_use, computer_use. Use them, act, don't explain.",
+    input: thread as never,
+    tools: registry.functionTools(),
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core loop, unchanged from s01/s02: dispatch tool calls by name ──────
@@ -258,7 +229,7 @@ async function agentLoop(task: string): Promise<void> {
 // ── Entry point: a self-running, narrated demo ──────────────────────────────
 async function main(): Promise<void> {
   console.log("s25: Tools Beyond the Shell — one registry, new kinds of tools\n");
-  console.log(OFFLINE ? "Offline demo model.\n" : "Real model.\n");
+  console.log("Real model.\n");
   console.log(`Registered tools (kind · gate):`);
   for (const [name, spec] of registry.entries()) {
     console.log(`  ${name.padEnd(18)} ${spec.kind.padEnd(7)} ${spec.gatedBy}`);

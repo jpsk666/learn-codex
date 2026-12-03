@@ -109,27 +109,27 @@ async function callModelWithRecovery(input: unknown[]): Promise<OutputItem[]> {
 const output = await callModelWithRecovery(input); // ← s11：包过，不是裸调
 ```
 
-**核心洞察**：错误恢复没有改动 agent 的「形状」——循环还是那个循环，工具还是那些工具。它只是把「调用模型」这一步从「一次成败」变成「可恢复的尝试」。离线 demo 里，脚本化模型被安排**先连错三次**（429 → 529 → 上下文超长），你能清楚看到三条恢复路径各走了一遍，第四次才真正调通、跑工具、收尾。
+**核心洞察**：错误恢复没有改动 agent 的「形状」——循环还是那个循环，工具还是那些工具。它只是把「调用模型」这一步从「一次成败」变成「可恢复的尝试」。
 
 ---
 
 ## 试一下
 
-> **教学 demo 提示**：代码会执行模型生成的 shell 命令（离线 demo 里就是 `ls -la`）。建议在临时目录里跑。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章的离线脚本化模型会先**故意连错三次**（限流、过载、上下文超长），把三条恢复路径完整演一遍，然后才成功。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s11_error_recovery/code.ts                # 离线 demo 模型
+npx tsx s11_error_recovery/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s11_error_recovery/code.ts   # 真实模型
 ```
 

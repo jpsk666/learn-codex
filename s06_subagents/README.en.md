@@ -84,19 +84,19 @@ Assembled: the parent receives a task → decides to delegate → `spawnSubagent
 
 ## Try It
 
-**No API key needed**: without `OPENAI_API_KEY`, the built-in offline model acts out the whole "parent delegates → child reads `package.json` in a clean context → only the conclusion returns" flow.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s06_subagents/code.ts                # offline demo model
+npx tsx s06_subagents/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s06_subagents/code.ts   # real model
 ```
 

@@ -22,7 +22,7 @@
  * models that whole store in TypeScript: write-through append, replay-to-resume,
  * copy-to-fork, and a directory layout that archive/delete operate on.
  *
- * Run it (offline, no key needed — a scripted model drives the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s09_memory_sessions/code.ts                  # narrated lifecycle demo
  *     npx tsx s09_memory_sessions/code.ts --resume         # resume the most recent session
@@ -46,7 +46,6 @@ import { tmpdir } from "node:os";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent running in ${CWD}. ` +
@@ -183,52 +182,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline stand-in: one shell call, then an answer that reports how much state
-// is on disk — proof the log (not the process) is what carries the session.
-let callSeq = 0;
-function offlineModel(input: unknown[]): OutputItem[] {
-  const last = input[input.length - 1] as { type?: string } | undefined;
-  if (last?.type === "function_call_output") {
-    return [
-      {
-        type: "message",
-        content: [
-          {
-            type: "output_text",
-            text:
-              `[offline demo] Turn done. The thread now holds ${input.length} item(s); ` +
-              `each is a JSON line in the rollout file, so resume/fork rebuild this exact state.`,
-          },
-        ],
-      },
-    ];
-  }
-  const id = `call_${++callSeq}`;
-  return [
-    {
-      type: "function_call",
-      id,
-      call_id: id,
-      name: "shell",
-      arguments: JSON.stringify({ command: `echo "turn ${callSeq}: logged to rollout"` }),
-    },
-  ];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core loop (unchanged from s01) ──────────────────────────────────────
@@ -280,7 +244,7 @@ function printStore(): void {
 // ── Entry point: walk the whole session lifecycle, narrated ────────────────
 async function main(): Promise<void> {
   console.log("s09: Session Lifecycle — resume, fork, archive, delete (Codex-style)");
-  console.log(OFFLINE ? "Offline demo model (no key).\n" : `Model: ${MODEL}.\n`);
+  console.log(`Model: ${MODEL}.\n`);
 
   // `--resume`: genuinely continue the most recent on-disk session and exit.
   if (process.argv.includes("--resume")) {

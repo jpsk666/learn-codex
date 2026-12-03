@@ -23,7 +23,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s05_plan_tool/code.ts          # offline demo model (no key needed)
+ *     npx tsx s05_plan_tool/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s05_plan_tool/code.ts   # real model
  */
 
@@ -33,7 +33,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent running in ${CWD}. ` +
@@ -129,71 +128,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel();
-}
-
-// ── Offline demo: a scripted model that plans, then works the plan ─────────
-// It shows update_plan being called before, during and after each step.
-const planCall = (id: string, plan: PlanStep[]): OutputItem => ({
-  type: "function_call", id, call_id: id, name: "update_plan",
-  arguments: JSON.stringify({ plan }),
-});
-const shellCall = (id: string, command: string): OutputItem => ({
-  type: "function_call", id, call_id: id, name: "shell",
-  arguments: JSON.stringify({ command }),
-});
-const say = (text: string): OutputItem => ({
-  type: "message", content: [{ type: "output_text", text }],
-});
-
-const SCRIPT: OutputItem[][] = [
-  [planCall("p1", [
-    { step: "Inspect the workspace", status: "in_progress" },
-    { step: "Create hello.ts that prints a greeting", status: "pending" },
-    { step: "Run it to verify the output", status: "pending" },
-  ])],
-  [shellCall("c1", "ls -la")],
-  [planCall("p2", [
-    { step: "Inspect the workspace", status: "completed" },
-    { step: "Create hello.ts that prints a greeting", status: "in_progress" },
-    { step: "Run it to verify the output", status: "pending" },
-  ])],
-  [shellCall("c2", "printf 'console.log(\"Hello, Codex!\");\\n' > hello.ts && echo 'wrote hello.ts'")],
-  [planCall("p3", [
-    { step: "Inspect the workspace", status: "completed" },
-    { step: "Create hello.ts that prints a greeting", status: "completed" },
-    { step: "Run it to verify the output", status: "in_progress" },
-  ])],
-  [shellCall("c3", "npx tsx hello.ts")],
-  [planCall("p4", [
-    { step: "Inspect the workspace", status: "completed" },
-    { step: "Create hello.ts that prints a greeting", status: "completed" },
-    { step: "Run it to verify the output", status: "completed" },
-  ])],
-  [say(
-    `[offline demo] Planned 3 steps, then worked them in order, re-rendering ` +
-    `the checklist as each one moved pending → in_progress → completed. The plan ` +
-    `lived in the harness the whole time. Set OPENAI_API_KEY for a real model.`
-  )],
-];
-let scriptIdx = 0;
-function offlineModel(): OutputItem[] {
-  const step = SCRIPT[Math.min(scriptIdx, SCRIPT.length - 1)];
-  scriptIdx++;
-  return step;
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The loop: identical to s01, plus a dispatch on the tool name ───────────
@@ -230,9 +175,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s05: The Plan Tool (update_plan)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a task, or q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const thread: unknown[] = [];

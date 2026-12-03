@@ -103,19 +103,19 @@ async function agentLoop(input) {
 
 > **教学 demo 提示**：代码会执行模型生成的 shell 命令。建议在一个临时测试目录里运行，避免误伤项目文件。s03/s04 会讲真正的审批 + 沙箱系统。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章用一个内置的「离线脚本化模型」演示完整循环（它会假装调用两次 `shell` 然后收尾），方便你先把机制看明白。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s01_agent_loop/code.ts                # 离线 demo 模型
+npx tsx s01_agent_loop/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s01_agent_loop/code.ts   # 真实模型
 ```
 

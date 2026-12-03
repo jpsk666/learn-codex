@@ -93,19 +93,19 @@ function bridgeTools(client: McpClient): void {
 
 > **教学 demo 提示**：代码会 spawn **两个子进程**（就是它自己，加 `--mcp-server` 参数）跑真实的 stdio JSON-RPC——纯本地、无网络、无需 key，不碰你的项目文件。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置的离线脚本化模型——依次调用三个桥接工具：查知识库（`docs.search`、`docs.get_page`，标注 readOnly）和触发一次部署（`deploy.trigger`，标注 destructive），全程把 JSON-RPC 收发打印出来。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s19_mcp_servers/code.ts                # 离线 demo 模型
+npx tsx s19_mcp_servers/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s19_mcp_servers/code.ts   # 真实模型
 ```
 
@@ -113,7 +113,7 @@ OPENAI_API_KEY=sk-... npx tsx s19_mcp_servers/code.ts   # 真实模型
 
 1. 在 `SERVERS.docs.tools` 和 `handlers` 里再加一个工具（比如 `list_pages`），重跑看 `tools/list` 是否发现了它。
 2. 用真实 key 跑，看模型如何自己挑选 `mcp__*` 工具来回答同一个问题。
-3. 从离线脚本里去掉对 `mcp__deploy__trigger` 的调用，改问一个不涉及部署的问题——体会 `(destructive)` 工具为何该走审批（回到 s03）。
+3. 从模型提示里去掉对 `mcp__deploy__trigger` 的调用，改问一个不涉及部署的问题——体会 `(destructive)` 工具为何该走审批（回到 s03）。
 
 观察重点：每个工具名是不是都带 `mcp__<server>__` 前缀？`initialize` → `tools/list` → `tools/call` 这三步在日志里是否清晰可辨？模型调 `mcp__docs__search` 时，背后是不是一次发往 `docs` 子进程的 JSON-RPC `tools/call`？
 

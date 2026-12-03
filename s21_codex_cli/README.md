@@ -118,7 +118,7 @@ async function routeArgv(argv: string[]): Promise<boolean> {
 }
 ```
 
-**核心洞察**：整章没有碰 `agentLoop` 一下。`/model` 只是改 `s.model` / `s.effort`，下一轮回合 `callModel` 自然用上；`exec` 只是「不走 REPL、跑一个 prompt 就退」；`review` 只是「预置一段审查 prompt」。**所有门后面都是同一个 harness**——分发层让「命令行表面」和「agent 内核」彻底解耦。离线 demo 里你能看到：先 `/model gpt-5-codex high`，下一条 agent 消息就自报「这一轮跑在 model=gpt-5-codex、effort=high 上」——证明分发真的改到了 harness 的行为。
+**核心洞察**：整章没有碰 `agentLoop` 一下。`/model` 只是改 `s.model` / `s.effort`，下一轮回合 `callModel` 自然用上；`exec` 只是「不走 REPL、跑一个 prompt 就退」；`review` 只是「预置一段审查 prompt」。**所有门后面都是同一个 harness**——分发层让「命令行表面」和「agent 内核」彻底解耦。
 
 ---
 
@@ -126,13 +126,13 @@ async function routeArgv(argv: string[]): Promise<boolean> {
 
 > **教学 demo 提示**：本章会在系统临时目录造一个带改动的 git 仓库作为「工作区」，不碰你的项目。
 
-**无需 API key 也能跑**：离线时脚本化模型驱动 loop；`main()` 会放一段**写好的会话脚本**，把每扇门都走一遍（`/status`、`/model`、`/approvals`、`/diff`、`/init`、一条真实 prompt、`/compact`、`/mcp`、`/quit`）。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：

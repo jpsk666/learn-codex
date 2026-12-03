@@ -90,21 +90,21 @@ input.push({ type: "function_call_output", call_id: call.call_id, output: result
 
 ## 试一下
 
-> **教学 demo 提示**：离线 demo 会在当前目录创建并运行一个 `hello.ts`。建议在临时目录里跑，或跑完手动删掉它。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章的内置离线模型会把「列计划 → 逐步执行 → 逐步打勾」完整演一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s05_plan_tool/code.ts                # 离线 demo 模型
+npx tsx s05_plan_tool/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s05_plan_tool/code.ts   # 真实模型
 ```
 

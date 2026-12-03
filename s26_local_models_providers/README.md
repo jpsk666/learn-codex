@@ -121,37 +121,22 @@ async function agentLoop(p, task) {
 }
 ```
 
-**核心洞察**：离线 demo 把**同一个任务**依次跑在 openai、corp 网关、本地 ollama、legacy-chat 四个 provider 上，并**打印每个线路请求**——你能看到 URL 和 body 形状随方言而变（`/responses` 配 `input`，`/chat/completions` 配 `messages`），而上面那层 loop、工具、任务**每一次都一模一样**。chat 那条路尤其说明问题：适配器把 Codex 的 Responses 调用翻译成 chat——这正是「翻译代理」（LiteLLM）干的事，也是旧版 Codex 在 chat 被移除前干的事。换的从来不是 loop，而是**后端指向谁、讲哪种方言**。
+chat 那条路尤其说明问题：适配器把 Codex 的 Responses 调用翻译成 chat——这正是「翻译代理」（LiteLLM）干的事，也是旧版 Codex 在 chat 被移除前干的事。换的从来不是 loop，而是**后端指向谁、讲哪种方言**。
 
 ---
 
 ## 试一下
 
-> **教学 demo 提示**：本章**不连任何真实后端**——本地/自定义/chat provider 全部用内置的「方言感知」脚本后端模拟；它真的 `echo` 一条命令证明 loop 真的在执行工具，但不碰你的文件系统、不发任何网络请求。设了 `OPENAI_API_KEY` 时，仅 openai 那一路走真实 Responses API。
-
-**无需 API key 也能跑**：脚本化后端驱动 loop，把四种 provider 各跑一遍，打印每个线路请求。
-
-**准备**（首次运行）：
+先运行 `npm ci` 安装依赖。本章会向选择的提供方发送真实请求，默认使用 OpenAI。
 
 ```sh
-npm install
-cp .env.example .env        # 想跑真实 OpenAI 就填入 OPENAI_API_KEY 和 MODEL_ID
+OPENAI_API_KEY=sk-... npm run s26
+MODEL_PROVIDER=ollama MODEL_ID=gpt-oss:20b npm run s26
+MODEL_PROVIDER=lmstudio MODEL_ID=已加载的模型名 npm run s26
+MODEL_PROVIDER=legacy-chat MODEL_ID=已加载的模型名 npm run s26
 ```
 
-**运行**：
-
-```sh
-npx tsx s26_local_models_providers/code.ts                          # 离线 demo：四个 provider 各跑一遍
-OPENAI_API_KEY=sk-... npx tsx s26_local_models_providers/code.ts    # openai 那一路走真实 API
-```
-
-试试这些实验：
-
-1. 直接跑，对比四段输出：openai / corp 走 `/responses`，body 里是 `input`；legacy-chat 走 `/chat/completions`，body 里是 `messages`。URL 和形状都变了，loop 没变。
-2. 看 ollama 那一段：模型自动切成 `gpt-oss:20b`、base_url 是 `localhost:11434`——一条「本地模型、不碰 OpenAI」的路。
-3. 注意 legacy-chat 段开头那行 `[real codex] wire_api = "chat" is no longer supported…`——这正是当前 Codex 加载配置时会报的真实错误；demo 里的 chat 适配器演的是「翻译代理」的角色。
-
-观察重点：四段里 loop 打的「`$ echo …`」和最终那条「Served by …」是不是结构完全一样？唯一变的是哪两行（`POST <url>` 和 body 形状）？
+选择本地提供方前先启动对应服务。公司网关使用 `MODEL_PROVIDER=corp`，并配置 `CORP_BASE_URL`、`CORP_API_KEY` 和 `MODEL_ID`。用逗号分隔 `MODEL_PROVIDER` 可依次请求多个已配置的后端。观察请求 URL，并对照 `encodeRequest` 查看 Responses 与 Chat 请求体的差别。
 
 ---
 

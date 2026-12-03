@@ -103,19 +103,19 @@ Thirty-odd lines: the smallest runnable kernel of an agent harness. It isn't int
 
 > **Teaching demo note**: the code runs shell commands the model generates. Run it in a scratch directory so you don't touch real project files. s03/s04 build the real approval + sandbox system.
 
-**No API key needed**: without `OPENAI_API_KEY`, this chapter drives the full loop with a built-in *offline scripted model* (it pretends to call `shell` twice, then wraps up), so you can understand the mechanism first.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s01_agent_loop/code.ts                # offline demo model
+npx tsx s01_agent_loop/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s01_agent_loop/code.ts   # real model
 ```
 

@@ -11,7 +11,7 @@
  *
  *   built-in default < config.toml root < --profile NAME < -c key=value / CLI flags
  *
- * The offline demo parses a realistic config.toml, then prints the effective
+ * The chapter parses a realistic config.toml, then prints the effective
  * config for three flag/profile combos so you SEE one file resolve three ways.
  *     npm install
  *     npx tsx s22_config_toml/code.ts                                  # narrated demo, no key
@@ -20,8 +20,6 @@
  */
 
 import OpenAI from "openai";
-
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // ── NEW in s22: a tiny TOML-subset parser ───────────────────────────────────
 // Real Codex uses a full TOML crate. We only need the subset config files use:
@@ -270,11 +268,7 @@ async function main(): Promise<void> {
   const prov = resolveProvider(cfg, String(r.entries.model_provider.value));
   console.log(bold("④ Your turn — resolved from the args you passed:"));
   console.log(`  model=${model}  effort=${effort}  provider=${prov.name} (${prov.wire_api})  profile=${r.profileUsed ?? "(none)"}`);
-  if (OFFLINE) {
-    console.log(dim(`  [offline demo] would POST ${prov.base_url}/responses with model="${model}", reasoning.effort="${effort}".`));
-    console.log(dim("  Set OPENAI_API_KEY to fire that exact request — only the transport changes, not the resolution."));
-    return;
-  }
+
   const client = new OpenAI({ apiKey: process.env[prov.env_key] ?? process.env.OPENAI_API_KEY, baseURL: prov.base_url });
   const resp = await client.responses.create({
     model,

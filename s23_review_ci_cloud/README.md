@@ -17,7 +17,7 @@
 
 1. **让它读代码，而不只是写代码**——把 agent 指向一个 diff，要它给出按优先级排序的审查意见，最好每个 PR 都自动来一遍，而不是我去聊天框里求它看。
 2. **把它塞进脚本和 CI**——在 shell 脚本、GitHub Action 里跑一个任务，然后**程序化地**消费结果，而不是去读一段聊天记录。聊天文本对人是友好的，对脚本是灾难。
-3. **让它替你离线跑**——把一个任务委派出去，它在一个隔离的云环境里自己跑，你合上电脑去开会，回来面对一个已经开好的 PR。
+3. **让它替你模型驱动跑**——把一个任务委派出去，它在一个隔离的云环境里自己跑，你合上电脑去开会，回来面对一个已经开好的 PR。
 
 这三件事的共同点是：s01 那个 loop 本身一点问题都没有，问题是**怎么让同一个 loop 在无人值守的情况下、跑在真实的工作上、并把一个机器能用的结果交回来**。这不是 loop 的问题，是 loop 的「驱动方式」和「出口」的问题。
 
@@ -200,19 +200,19 @@ Codex Cloud 把同一个 loop 搬进**隔离的云环境**:每个任务一个独
 
 > **教学 demo 提示**:代码会在系统临时目录(`os.tmpdir()`)下 `git init` 一个**真正的 git 仓库**,提交 base、写入一份带 3 个 bug 的未提交改动，再对它跑 headless review。全部发生在临时目录，不碰你的项目。
 
-**无需 API key 也能跑**:本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置的脚本化「审查者」——它先 `cat -n src/login.ts` 看行号，再把 findings 以符合 schema 的 JSON 返回;全程把 `codex exec --json` 风格的事件流打到 stdout，把人读的旁白打到 stderr。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**(首次运行):
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**:
 
 ```sh
-npx tsx s23_review_ci_cloud/code.ts                       # 离线 demo(机器流 + 人读摘要)
+npx tsx s23_review_ci_cloud/code.ts # 调用配置的模型
 npx tsx s23_review_ci_cloud/code.ts > events.jsonl        # 只留 stdout 的 JSONL 事件流
 npx tsx s23_review_ci_cloud/code.ts 2>/dev/null | jq .    # 用 jq 逐条看机器通道
 OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # 真实模型(schema 走 Structured Outputs)
@@ -221,8 +221,8 @@ OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # 真实模型(schema 
 试试这些实验:
 
 1. 直接跑，分辨两条通道:stdout 上那 6 行 JSONL(`thread.started` → `turn.completed`)是机器通道,stderr 上带时间戳的旁白是人通道。重定向 `> events.jsonl` 后，文件里应该**只有**事件流。
-2. 改 `BUGGY_TS`(比如把 `shouldLock` 修对、只留两个 bug),再跑，看离线审查者的 verdict 和 findings 数量怎么变。
-3. 用真实 key 跑一遍:`--output-schema` 会走 Responses 的 Structured Outputs,模型被**约束**产出合法 JSON;对比它和离线「事后校验」的差别。
+2. 改 `BUGGY_TS`(比如把 `shouldLock` 修对、只留两个 bug),再跑，看模型驱动审查者的 verdict 和 findings 数量怎么变。
+3. 用真实 key 跑一遍:`--output-schema` 会走 Responses 的 Structured Outputs,模型被**约束**产出合法 JSON;对比它和模型驱动「事后校验」的差别。
 
 观察重点:最终那条 `agent_message` 的 `text` 就是整份 findings JSON;`codexExec` 本身完全不「懂」review——换一份 `instructions` 和 prompt，它就是任意任务的 headless 执行器。
 
@@ -251,14 +251,14 @@ OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # 真实模型(schema 
 <details>
 <summary>二、--json 的 JSONL 事件流对应真实的事件类型</summary>
 
-教学版的 `emitEvent` 发出的 `thread.started` / `turn.started` / `item.started` / `item.completed` / `turn.completed` / `turn.failed` / `error`,以及 item 的 `command_execution` / `agent_message` / `reasoning` / `file_change` / `mcp_tool_call` / `web_search` / `plan_update`,都来自官方文档对 `codex exec --json` 输出的描述。教学版只用了其中一个子集(工具调用 + 最终消息),并用人读的旁白替代了真实实现里更细粒度的流式增量事件;`usage` 在离线模式下是估算值，真实 `turn.completed` 携带的是精确的 token 计数。
+教学版的 `emitEvent` 发出的 `thread.started` / `turn.started` / `item.started` / `item.completed` / `turn.completed` / `turn.failed` / `error`,以及 item 的 `command_execution` / `agent_message` / `reasoning` / `file_change` / `mcp_tool_call` / `web_search` / `plan_update`,都来自官方文档对 `codex exec --json` 输出的描述。
 
 </details>
 
 <details>
 <summary>三、--output-schema 落到 Responses 的 Structured Outputs</summary>
 
-教学版在线上路径把 schema 塞进 `text.format = { type: "json_schema", … }`,这与真实 `codex exec --output-schema <FILE>` 的做法一致:把用户给的 JSON Schema 作为最终消息的响应格式，让模型**被约束**产出合法 JSON，而不是事后校验再重试。教学版额外保留了一个 `parseFindings` 的事后校验，是为了在离线脚本化模型下也能演示「校验」这一步;真实实现里 schema 不合法时会让模型重出。`-o/--output-last-message` 则对应「只把最终消息落到一个文件」。
+教学版在线上路径把 schema 塞进 `text.format = { type: "json_schema", … }`,这与真实 `codex exec --output-schema <FILE>` 的做法一致:把用户给的 JSON Schema 作为最终消息的响应格式，让模型**被约束**产出合法 JSON，而不是事后校验再重试。`-o/--output-last-message` 则对应「只把最终消息落到一个文件」。
 
 </details>
 

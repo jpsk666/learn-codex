@@ -22,7 +22,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s12_task_system/code.ts          # offline demo: build & work a 4-task board
+ *     npx tsx s12_task_system/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s12_task_system/code.ts   # real model
  */
 
@@ -32,7 +32,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent in ${CWD}. Break the goal into tasks on the task board: ` +
@@ -159,50 +158,14 @@ type OutputItem = {
   type: string; id?: string; call_id?: string; name?: string; arguments?: string;
   content?: { type: string; text?: string }[];
 };
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL, instructions: INSTRUCTIONS, input: input as never, tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// ── Offline demo: a scripted model that builds a board and works it ─────────
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (name: string, args: Record<string, unknown>): OutputItem => ({
-    type: "function_call", id: `call_${ran}`, call_id: `call_${ran}`, name, arguments: JSON.stringify(args),
+  const resp = await openai.responses.create({
+    model: MODEL, instructions: INSTRUCTIONS, input: input as never, tools: TOOLS,
+    reasoning: { effort: "medium" },
   });
-  // Build a 4-task DAG, try to claim a blocked task (fails), then work in order.
-  const script: Array<[string, Record<string, unknown>]> = [
-    ["create_task", { subject: "Set up database schema", blockedBy: [] }],
-    ["create_task", { subject: "Build API endpoints", blockedBy: ["t1"] }],
-    ["create_task", { subject: "Write tests", blockedBy: ["t2"] }],
-    ["create_task", { subject: "Write docs", blockedBy: ["t1"] }],
-    ["list_tasks", {}],
-    ["claim_task", { id: "t2" }], // blocked by t1 → the board refuses
-    ["claim_task", { id: "t1" }],
-    ["shell", { command: "echo 'creating schema...'" }],
-    ["complete_task", { id: "t1" }], // unblocks t2 and t4
-    ["claim_task", { id: "t2" }],
-    ["shell", { command: "echo 'building endpoints...'" }],
-    ["complete_task", { id: "t2" }], // unblocks t3
-    ["list_tasks", {}],
-  ];
-  if (ran < script.length) return [call(...script[ran])];
-  return [{
-    type: "message",
-    content: [{ type: "output_text", text:
-      `[offline demo] I built a 4-task board with dependencies (t2 needs t1, t3 needs t2, ` +
-      `t4 needs t1). Claiming t2 first was REFUSED — blocked by t1. So I claimed t1, did the ` +
-      `work, completed it, which unblocked t2 and t4; then claimed and completed t2, unlocking ` +
-      `t3. The dependency graph decided what could run, not me. Set OPENAI_API_KEY for a real model.` }],
-  }];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The agent loop: s01's loop + a dispatch map (from s02) ──────────────────
@@ -235,9 +198,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s12: The Shared Task Board (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a multi-part goal, or q to quit.\n"
-      : `Model: ${MODEL}. Type a multi-part goal, or q to quit.\n`
+    `Model: ${MODEL}. Type a multi-part goal, or q to quit.\n`
   );
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
   const thread: unknown[] = [];

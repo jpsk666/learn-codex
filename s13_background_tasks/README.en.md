@@ -31,7 +31,7 @@ Split the slow command into **two steps**: first `run_background` `spawn`s it (r
 | `check_background` | poll the registry by id | `still running`, or `finished` + the captured output |
 | `shell` | run fast commands (synchronous, unchanged) | output immediately |
 
-The key point: `run_background` returns not a result but a **handle**. Getting `bg_1` tells the model "this is still running," so it does something else first; on a later turn it calls `check_background(bg_1)` and gets either "not done yet" or "done, here's the output." **The waiting time gets filled** instead of idled away. In the offline demo you'll see the first check come back `still running`, and after doing another piece of work, the second check returns `finished` with the output harvested.
+The key point: `run_background` returns not a result but a **handle**. Getting `bg_1` tells the model "this is still running," so it does something else first; on a later turn it calls `check_background(bg_1)` and gets either "not done yet" or "done, here's the output." **The waiting time gets filled** instead of idled away.
 
 ---
 
@@ -90,21 +90,21 @@ const DISPATCH = {
 
 ## Try It
 
-> **Teaching demo note**: the offline demo's background command is `sleep 1.5 && echo ...`, and the foreground commands are `echo` / `sleep 2`. No real files are touched.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, the built-in offline model runs the whole arc — "start a build in the background → interleave fast work → first check not done → do another piece of work → second check harvests the output."
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s13_background_tasks/code.ts                # offline demo model
+npx tsx s13_background_tasks/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s13_background_tasks/code.ts   # real model
 ```
 
@@ -148,7 +148,7 @@ The chapter's model has to actively `check_background` to learn whether the back
 <details>
 <summary>3. codex exec: non-interactive runs with no TUI</summary>
 
-`codex exec` (non-interactive mode) uses the **same** core loop but starts no TUI and has no human in the middle: it runs one prompt to completion, prints the event stream to stdout, and exits. This is exactly where background/async execution earns its keep — with no interactive user to wait on, all work must be advanced asynchronously and harvested when due. The chapter's offline demo is really a minimal "exec-style" run: give it a goal and it runs the background task to completion, harvests it, and wraps up, with nobody watching.
+`codex exec` (non-interactive mode) uses the **same** core loop but starts no TUI and has no human in the middle: it runs one prompt to completion, prints the event stream to stdout, and exits. This is exactly where background/async execution earns its keep — with no interactive user to wait on, all work must be advanced asynchronously and harvested when due.
 
 </details>
 

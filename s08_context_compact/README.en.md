@@ -66,7 +66,7 @@ for (let i = thread.length - 1; i >= 0; i--) {
 if (split === 0) return; // history isn't old enough to compact
 ```
 
-**Step 3**: summarize the old turns into a short brief (one model call; offline it returns a scripted summary) and wrap it as a new user message.
+**Step 3**: summarize the old turns into a short brief (one model call) and wrap it as a new user message.
 
 ```ts
 const oldTurns = thread.slice(0, split);
@@ -110,27 +110,27 @@ async function compactThread(thread: unknown[]): Promise<void> {
 }
 ```
 
-**Core insight**: compaction doesn't change the agent's shape — the loop is the same loop, the tools are the same tools. It only adds a "make some room" gate before "call the model". The offline demo runs several scripted "phases", each dumping a big verbose log into the thread, so you can watch the token count climb past the budget, fire `[auto-compact]`, and drop from 700+ back to double digits — while the agent keeps working, because the "past" it sees is now that summary.
+**Core insight**: compaction doesn't change the agent's shape — the loop is the same loop, the tools are the same tools. It only adds a "make some room" gate before "call the model".
 
 ---
 
 ## Try It
 
-> **Teaching demo note**: the code runs shell commands the model generates (offline it's just a `node -e` that prints a log). Run it in a scratch directory.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, this chapter drives 5 scripted phases with a built-in *offline scripted model*; each phase dumps a big verbose log into the thread, so by phase two or three compaction fires and you watch `[auto-compact]` happen.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s08_context_compact/code.ts                # offline demo model
+npx tsx s08_context_compact/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s08_context_compact/code.ts   # real model
 ```
 

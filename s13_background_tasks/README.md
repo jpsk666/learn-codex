@@ -31,7 +31,7 @@ Agent 的 `shell` 工具也一样。`npm install` 要几分钟，`npm run build`
 | `check_background` | 按 id 轮询任务表 | `still running` 或 `finished` + 捕获的输出 |
 | `shell` | 跑快命令（同步，不变） | 立即返回输出 |
 
-关键点：`run_background` 返回的不是结果，而是一个**句柄**。模型拿到 `bg_1` 就知道「这活还在跑」，于是先去做别的；后续某一轮再 `check_background(bg_1)`，要么「还没好」，要么「好了，这是输出」。**等待的时间被填满了**，而不是空转。离线 demo 里你能看到：第一次查是 `still running`，做完另一件活再查，就变成了 `finished` 并把输出收回来。
+关键点：`run_background` 返回的不是结果，而是一个**句柄**。模型拿到 `bg_1` 就知道「这活还在跑」，于是先去做别的；后续某一轮再 `check_background(bg_1)`，要么「还没好」，要么「好了，这是输出」。**等待的时间被填满了**，而不是空转。
 
 ---
 
@@ -90,21 +90,21 @@ const DISPATCH = {
 
 ## 试一下
 
-> **教学 demo 提示**：离线 demo 的后台命令是 `sleep 1.5 && echo ...`，前台是 `echo` / `sleep 2`，不改任何真实文件。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，内置离线模型会把「后台起构建 → 穿插干快活 → 第一次查还没好 → 再干一件活 → 第二次查收割输出」完整演一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s13_background_tasks/code.ts                # 离线 demo 模型
+npx tsx s13_background_tasks/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s13_background_tasks/code.ts   # 真实模型
 ```
 
@@ -148,7 +148,7 @@ s14 Automations → 给 Agent 装一个**闹钟**：一个迷你调度器，按 
 <details>
 <summary>三、codex exec：没有 TUI 的非交互运行</summary>
 
-`codex exec`（非交互模式）用**同一个**核心循环，但不启动 TUI、没有人类在中间：它把一个 prompt 跑到底，把事件流打印到 stdout 就退出。这正是后台/异步执行真正派上用场的地方——没有交互式用户可等，所有工作都必须被异步推进、到点收割。教学版的离线 demo 其实就是一种极简的「exec 式」运行：给它一个目标，它自己把后台任务跑完、收割、收尾，全程无需人盯着。
+`codex exec`（非交互模式）用**同一个**核心循环，但不启动 TUI、没有人类在中间：它把一个 prompt 跑到底，把事件流打印到 stdout 就退出。这正是后台/异步执行真正派上用场的地方——没有交互式用户可等，所有工作都必须被异步推进、到点收割。
 
 </details>
 

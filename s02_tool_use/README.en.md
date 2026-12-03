@@ -138,7 +138,7 @@ Why does Codex prefer a structured patch over letting the model edit files freef
 - **Atomicity**: the chapter parses the *entire* patch first (`parsePatch`), then computes every file's final form in memory, and only touches disk once *everything* validates. If any file's context fails to match, the whole patch is rejected — the disk ends up either fully updated or byte-for-byte untouched, never half-written.
 - **Failure recovery**: each `Update File` hunk must first *find its context* in the file's current content before replacing. No match? You get a precise error (`Error: context not found in <path>`), and the model retries with that error on the next turn — instead of staring at a corrupted file.
 
-The offline demo shows both outcomes: the first patch lands cleanly, the second has context that doesn't match and is rejected wholesale, and the `read_file` right after proves the file is untouched.
+Observe the mechanism with the configured model; tool requests and outputs depend on the task.
 
 ---
 
@@ -146,19 +146,19 @@ The offline demo shows both outcomes: the first patch lands cleanly, the second 
 
 > **Teaching demo note**: the code creates an `agent_scratch/` folder in the current directory and reads/writes files inside it. Run it in a scratch directory so you don't touch real project files. s03/s04 add approval and a sandbox.
 
-**No API key needed**: without `OPENAI_API_KEY`, the built-in offline scripted model fans out several tool calls in a **single turn** (twice), so you can clearly watch the dispatch map route each call by name. The second turn also shows both patch outcomes: one lands cleanly, the other is rejected wholesale because its context doesn't match.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s02_tool_use/code.ts                # offline demo model
+npx tsx s02_tool_use/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s02_tool_use/code.ts   # real model
 ```
 
@@ -168,7 +168,7 @@ Try these prompts:
 2. `Read README.md and summarize this project in a new file SUMMARY.md` (read + write)
 3. `Use a patch to add a "Usage" section to SUMMARY.md` (apply_patch)
 
-Watch for: when does the model call one tool versus several in a single turn? How does each call get routed by name to the right function? In the offline second turn, why does one `apply_patch` succeed while the other is rejected wholesale with the file left untouched?
+Watch for: when does the model call one tool versus several in a single turn? How does each call get routed by name to the right function?
 
 ---
 

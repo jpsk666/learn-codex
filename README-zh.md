@@ -11,7 +11,7 @@
 
 > 一门用 **TypeScript** 重造 Codex 风格编码 agent harness 的课程：**Part I（s01–s20）** 从 30 行的 Agent Loop 递进到一个多智能体平台；**Part II（s21–s28）** 把真实 Codex 的产品面（CLI、`config.toml`、插件、多模态工具、本地模型、服务化、安全模型、Review/CI/Cloud）逐一讲透。
 >
-> 双语（中/英）· 每章可运行 · 内置离线演示模型 · 交互式文档站
+> 双语（中/英）· 每章可运行 · 真实模型 API · 交互式文档站
 
 ---
 
@@ -160,20 +160,20 @@ flowchart TD
 
 ## 怎么读
 
-- **想搞懂原理** → 从 s01 顺着读，每章先读 `## 问题` 和 `## 解决方案`，再跑一遍离线 demo，最后看 `## 深入 Codex 源码` 对照真实实现。
+- **想搞懂原理** → 从 s01 顺着读，每章先读 `## 问题` 和 `## 解决方案`，再跑一遍配置好模型的 demo，最后看 `## 深入 Codex 源码` 对照真实实现。
 - **想查某个机制** → 直接跳到对应章节；每章自包含，可独立阅读。
 - **想用真实 Codex** → 从 Part II 的 s21（CLI）和 s22（config）入手。
 - **英语读者** → 见 [README.md](./README.md)；每章也都有 `README.en.md`，文档站右上角可切中/英。
 
 ## 快速开始
 
-**环境**：Node.js ≥ 18（推荐 20/22）。
+**环境**：Node.js 22（与 CI 一致）。
 
 ```sh
 npm install
 ```
 
-**运行任意章节**（无需 API key，走内置离线演示模型，能看清整个 loop）：
+**运行任意章节**（先设置 `OPENAI_API_KEY`）
 
 ```sh
 npx tsx s01_agent_loop/code.ts
@@ -181,16 +181,16 @@ npx tsx s24_plugins_apps_hooks/code.ts
 # …任意 sNN_*/code.ts
 ```
 
-**用真实模型跑**（可选）：`cp .env.example .env` 填入 `OPENAI_API_KEY`，或命令行注入：
+运行调用模型的章节前，先在终端设置凭据。
 
 ```sh
 OPENAI_API_KEY=sk-... npx tsx s01_agent_loop/code.ts
 ```
 
-**离线冒烟测试全部章节**：
+**检查全部章节的类型与语法**
 
 ```sh
-npm test          # 28 章全跑一遍，CI 同款
+npm test          # 全章节类型与语法检查
 ```
 
 ## 在线文档站
@@ -216,7 +216,7 @@ learn-codex/
 │       # 28 个章节：README.md（中文）+ README.en.md + code.ts + images/*.svg
 ├── web/                                   # Next.js 交互式文档站
 │   └── scripts/extract-content.ts         # 构建期把章节抽成 JSON
-├── scripts/run-all.ts                     # 全章节离线冒烟测试
+├── scripts/run-all.ts                     # 全章节类型与语法检查
 ├── spec/TEMPLATE.md                       # 章节作者规范（贡献前必读）
 └── .github/workflows/
     ├── ci.yml                             # 类型检查 + 章节冒烟 + 站点构建
@@ -225,7 +225,7 @@ learn-codex/
 
 ## 它有何不同
 
-- **可运行，不是截图**：每章 `code.ts` 独立可跑，且内置**离线脚本化模型**——没有 API key 也能看到完整的「调用→执行→喂回」循环，CI 里 28 章全绿。
+- 每章 `code.ts` 可独立调用配置的模型 API。CI 执行类型与语法检查。
 - **忠于真实 Codex**：机制对照开源的 [`openai/codex`](https://github.com/openai/codex)（`codex-rs`），产品面对照本机真实 CLI，不臆造。
 - **重造 + 精通双线**：Part I 让你会**造**，Part II 让你会**用**、会**配**、会**扩展**。
 - **中英双语**：内容与文档站均双语。

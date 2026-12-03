@@ -17,7 +17,7 @@
  * `codex` and `codex-reply`; the app-server v2 protocol (see
  * `codex app-server generate-json-schema`) centers on `thread/start` + `turn/start`.
  *
- * Run it (offline, no key needed — a scripted model drives the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s27_codex_service_surfaces/code.ts
  *     OPENAI_API_KEY=sk-... npx tsx s27_codex_service_surfaces/code.ts   # real model
@@ -29,7 +29,6 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 const VERSION = "0.144.6";
 
 type Effort = "low" | "medium" | "high";
@@ -142,42 +141,23 @@ function runShell(cwd: string, command: string, sandbox: Sandbox): string {
   }
 }
 
-// ── Model adapter: real Responses API, or a scripted offline stand-in ────────
+// ── Model adapter: Responses API ────────
 type OutputItem = {
   type: string; id?: string; call_id?: string; name?: string;
   arguments?: string; content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(s: Session): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: s.model,
-      instructions: `You are Codex, a coding agent in ${s.cwd}. Use the shell tool. Act, don't explain.`,
-      input: s.thread as never,
-      tools: TOOLS,
-      reasoning: { effort: s.effort },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(s);
-}
-
-// Offline stand-in: one shell call, then an answer that *cites the thread's own
-// config and length* — so you can watch each door's settings reach the engine,
-// and watch a reply continue the very same thread.
-function offlineModel(s: Session): OutputItem[] {
-  const ran = s.thread.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0)
-    return [
-      { type: "function_call", id: "c1", call_id: "c1", name: "shell", arguments: JSON.stringify({ command: "ls && echo '---' && head -5 README.md" }) },
-    ];
-  const text =
-    `[offline demo] thread=${s.id} · turn ${s.turns + 1} · ran on model=${s.model}, ` +
-    `sandbox=${s.sandbox}, approval=${s.approval}. This conversation now holds ${s.thread.length + 1} items — ` +
-    `whichever door you came through, it is the same engine and the same thread.`;
-  return [{ type: "message", content: [{ type: "output_text", text }] }];
+  const resp = await openai.responses.create({
+    model: s.model,
+    instructions: `You are Codex, a coding agent in ${s.cwd}. Use the shell tool. Act, don't explain.`,
+    input: s.thread as never,
+    tools: TOOLS,
+    reasoning: { effort: s.effort },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── NEW in s27: Door 1 — the CLI / TUI, attached in-process ─────────────────
@@ -286,7 +266,7 @@ function makeWorkspace(): string {
 // ── Entry point: ONE engine, driven through three different doors ────────────
 async function main(): Promise<void> {
   console.log("s27: Codex as a Service — one engine, many frontends");
-  console.log(OFFLINE ? "Offline demo model. The SAME task enters through three doors:\n" : "Real model. Three doors:\n");
+  console.log("Real model. Three doors:\n");
 
   const engine = new CodexEngine(); // ← the single shared engine + session store
 

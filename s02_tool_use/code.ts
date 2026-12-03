@@ -40,7 +40,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s02_tool_use/code.ts          # offline demo model (no key needed)
+ *     npx tsx s02_tool_use/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s02_tool_use/code.ts   # real model
  */
 
@@ -52,7 +52,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent in ${CWD}. Prefer the structured tools (read_file, ` +
@@ -340,94 +339,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline scripted model: it fans out several tool calls in a single turn, twice,
-// so you can watch the dispatch map route each call by name. The second turn shows
-// one patch that commits and one whose stale context is rejected atomically.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (id: string, name: string, args: Record<string, unknown>): OutputItem => ({
-    type: "function_call",
-    id,
-    call_id: id,
-    name,
-    arguments: JSON.stringify(args),
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
   });
-
-  if (ran === 0) {
-    return [
-      call("c1", "write_file", { path: "agent_scratch/alpha.md", content: "# Alpha\n" }),
-      call("c2", "write_file", { path: "agent_scratch/beta.md", content: "# Beta\n" }),
-      call("c3", "shell", { command: "echo 'scratch workspace ready'" }),
-    ];
-  }
-  if (ran === 3) {
-    return [
-      // A structured patch using the real grammar: envelope, @@ hunk header, a
-      // context line (space prefix), added lines (+), and an Add File op.
-      call("c4", "apply_patch", {
-        patch:
-          "*** Begin Patch\n" +
-          "*** Update File: agent_scratch/alpha.md\n" +
-          "@@\n" +
-          " # Alpha\n" +
-          "+\n" +
-          "+Patched by apply_patch.\n" +
-          "*** Add File: agent_scratch/usage.md\n" +
-          "+# Usage\n" +
-          "*** End Patch",
-      }),
-      // A patch whose context does NOT match the file: the WHOLE patch is
-      // rejected before any byte is written — atomicity / failure recovery.
-      call("c5", "apply_patch", {
-        patch:
-          "*** Begin Patch\n" +
-          "*** Update File: agent_scratch/alpha.md\n" +
-          "@@\n" +
-          " this line is not in the file\n" +
-          "-# Alpha\n" +
-          "+# ALPHA\n" +
-          "*** End Patch",
-      }),
-      call("c6", "read_file", { path: "agent_scratch/alpha.md" }),
-      call("c7", "list_dir", { path: "agent_scratch" }),
-    ];
-  }
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text:
-            `[offline demo] One turn produced several tool calls at once, twice — the ` +
-            `dispatch map routed each by name (write_file/shell, then apply_patch x2 / ` +
-            `read_file / list_dir). The first apply_patch used the real '*** Begin Patch ... ` +
-            `*** End Patch' grammar (an @@-anchored update + an Add File) and committed ` +
-            `atomically. The second apply_patch had context that did not match alpha.md, so ` +
-            `the WHOLE patch was rejected before a single byte was written — the read above ` +
-            `shows alpha.md still intact. That is why Codex prefers a structured patch: ` +
-            `reviewable, atomic, and it fails cleanly. Set OPENAI_API_KEY for a real model; ` +
-            `the loop and dispatch stay the same.`,
-        },
-      ],
-    },
-  ];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The agent loop: identical to s01, only the execution line changes ──────
@@ -473,9 +395,7 @@ function summarize(argsJson: string): string {
 async function main(): Promise<void> {
   console.log("s02: Tool Registry & Dispatch Map (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a task, or q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });

@@ -137,7 +137,7 @@ const resp = await openai.responses.create({
 });
 ```
 
-**Core insight**: the prompt is no longer a welded string — it's a runtime *text merge + config resolution*. Switch project (a different `AGENTS.md`) or switch effort (a different `--profile`) and the same harness behaves differently. In the offline demo, this chapter's bundled `AGENTS.md` asks the agent to "run `git status` before wrapping up" — and the scripted model does exactly that. That proves the assembled prompt genuinely drives the model's behavior, not just decorative text.
+**Core insight**: the prompt is no longer a welded string — it's a runtime *text merge + config resolution*. Switch project (a different `AGENTS.md`) or switch effort (a different `--profile`) and the same harness behaves differently. That proves the assembled prompt genuinely drives the model's behavior, not just decorative text.
 
 ---
 
@@ -145,13 +145,13 @@ const resp = await openai.responses.create({
 
 > **Teaching demo note**: this chapter reads project instructions from `s10_instructions/AGENTS.md` and runs the model-generated `git status` command. Run it in this repo or any scratch git repo.
 
-**No API key needed**: without `OPENAI_API_KEY`, the offline demo prints the assembled system prompt (both layers) and the resolved `model / effort / approval / sandbox` at startup; the scripted model then follows `AGENTS.md` and runs `git status` first.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

@@ -19,7 +19,7 @@
  *
  * Run it (self-running narrated demo):
  *     npm install
- *     npx tsx s14_automations/code.ts                       # offline demo
+ *     npx tsx s14_automations/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s14_automations/code.ts # real model
  */
 
@@ -27,8 +27,8 @@ import OpenAI from "openai";
 import { execSync } from "node:child_process";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 const CWD = process.cwd();
 
 const TICK_MS = 240; // one simulated minute per tick, so the demo stays fast
@@ -152,57 +152,16 @@ type OutputItem = {
 };
 
 async function callModel(input: unknown[], job: Automation): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        "You are an automated agent fired by a schedule. Run one read-only shell " +
-        "command that satisfies the task, then report the result in one line.",
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, job);
-}
-
-// Scripted stand-in: pick a read-only command from the task, run it, report.
-function offlineModel(input: unknown[], job: Automation): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    const p = job.prompt.toLowerCase();
-    const command = p.includes("test")
-      ? "echo 'running tests…' && echo '42 passed, 0 failed'"
-      : p.includes("lint") || p.includes("ci")
-        ? "echo 'lint: no issues found'"
-        : "git status --short 2>/dev/null || echo '(not a git repo)'";
-    return [
-      {
-        type: "function_call",
-        id: `call_${job.id}`,
-        call_id: `call_${job.id}`,
-        name: "shell",
-        arguments: JSON.stringify({ command }),
-      },
-    ];
-  }
-  const out = String(
-    (input.find((i) => (i as { type?: string }).type === "function_call_output") as {
-      output?: string;
-    })?.output ?? ""
-  ).split("\n")[0];
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text: `[offline demo] ${job.id} done — ${out.slice(0, 60) || "ok"}`,
-        },
-      ],
-    },
-  ];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      "You are an automated agent fired by a schedule. Run one read-only shell " +
+      "command that satisfies the task, then report the result in one line.",
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core loop (unchanged since s01): run ONE fired task to completion ────
@@ -245,9 +204,7 @@ async function dispatcher(): Promise<void> {
 async function main(): Promise<void> {
   console.log("s14: Scheduled Runs (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). A scheduler fires tasks; the agent runs them.\n"
-      : `Model: ${MODEL}. A scheduler fires tasks; the agent runs them.\n`
+    `Model: ${MODEL}. A scheduler fires tasks; the agent runs them.\n`
   );
 
   const scheduler = new Scheduler();

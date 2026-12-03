@@ -137,7 +137,7 @@ async function agentLoop(reg: Registry, prompt: string): Promise<void> {
 }
 ```
 
-**The core insight**: the loop has not changed since s01. Installing a plugin is just "writing capabilities into the registry"; a hook is just "firing a command on an event point." In the offline demo you will see: the moment `devtools@local` is installed, the registry gains 1 skill, 4 hooks and 1 MCP server; then as the loop runs, `SessionStart` injects a "confirm before deleting" policy, so when the model genuinely tries `rm -rf ./dist`, the `PreToolUse` guard **stops it before it ever runs**, while the safe `ls -1` is recorded by `PostToolUse` into an audit log. **The interception happens around the loop, not inside it.**
+**The core insight**: the loop has not changed since s01.
 
 ---
 
@@ -145,19 +145,19 @@ async function agentLoop(reg: Registry, prompt: string): Promise<void> {
 
 > **Teaching-demo note**: this chapter does not touch your filesystem — the `shell` tool only runs `ls`; the `rm -rf` is blocked by a hook before it runs.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY`, a scripted model drives the loop: it first tries an `rm -rf` that the guard hook blocks, then runs a safe `ls`, then finishes — so every kind of hook fires once. Narration goes to stderr.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s24_plugins_apps_hooks/code.ts                       # offline demo (plugin + hook trace)
+npx tsx s24_plugins_apps_hooks/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s24_plugins_apps_hooks/code.ts # real model
 ```
 

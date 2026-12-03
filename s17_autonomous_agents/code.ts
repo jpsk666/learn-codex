@@ -25,7 +25,7 @@
  *
  * Run it (self-running narrated demo):
  *     npm install
- *     npx tsx s17_autonomous_agents/code.ts                       # offline demo
+ *     npx tsx s17_autonomous_agents/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s17_autonomous_agents/code.ts # real model
  */
 
@@ -35,8 +35,8 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 
 const POLL_MS = 120; // how often an idle worker re-scans the board
 const CLAIM_LATENCY_MS = 40; // models slow board storage — widens the race window
@@ -167,49 +167,16 @@ type OutputItem = {
 };
 
 async function callModel(input: unknown[], worker: string, task: Task): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        `You are worker '${worker}' completing a task. Call write_file once to ` +
-        `save a short artifact, then reply with a one-line result. Act, don't explain.`,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, worker, task);
-}
-
-// Scripted stand-in: one write_file call, then a one-line result message.
-function offlineModel(input: unknown[], worker: string, task: Task): OutputItem[] {
-  const done = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (done === 0) {
-    return [
-      {
-        type: "function_call",
-        id: `call_${task.id}`,
-        call_id: `call_${task.id}`,
-        name: "write_file",
-        arguments: JSON.stringify({
-          filename: `${task.id}.md`,
-          content: `# ${task.title}\n\nArtifact produced by worker '${worker}'.\n`,
-        }),
-      },
-    ];
-  }
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text: `[offline demo] '${task.title}' done by ${worker} — artifact saved.`,
-        },
-      ],
-    },
-  ];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      `You are worker '${worker}' completing a task. Call write_file once to ` +
+      `save a short artifact, then reply with a one-line result. Act, don't explain.`,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── Run one claimed task in the worker's OWN context (its own thread) ───────
@@ -278,9 +245,7 @@ async function worker(name: string, board: TaskBoard, scratch: string): Promise<
 async function main(): Promise<void> {
   console.log("s17: Self-Claiming Workers (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Two idle workers claim tasks off a shared board.\n"
-      : `Model: ${MODEL}. Two idle workers claim tasks off a shared board.\n`
+    `Model: ${MODEL}. Two idle workers claim tasks off a shared board.\n`
   );
 
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "s17-scratch-"));

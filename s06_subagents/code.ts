@@ -20,7 +20,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s06_subagents/code.ts          # offline demo model (no key needed)
+ *     npx tsx s06_subagents/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s06_subagents/code.ts   # real model
  */
 
@@ -30,7 +30,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent running in ${CWD}. ` +
@@ -97,64 +96,17 @@ type OutputItem = {
 };
 type Who = "parent" | "sub";
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[], who: Who): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: who === "sub" ? SUB_INSTRUCTIONS : INSTRUCTIONS,
-      input: input as never,
-      tools: who === "sub" ? SUB_TOOLS : TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, who);
-}
-
-// ── Offline demo: a parent that delegates, and a child that reports ─────────
-const shellCall = (id: string, command: string): OutputItem => ({
-  type: "function_call", id, call_id: id, name: "shell",
-  arguments: JSON.stringify({ command }),
-});
-const say = (text: string): OutputItem => ({
-  type: "message", content: [{ type: "output_text", text }],
-});
-const lastOutput = (input: unknown[]): string =>
-  String(
-    (input.filter((i) => (i as { type?: string }).type === "function_call_output").pop() as {
-      output?: string;
-    })?.output ?? ""
-  );
-
-let parentStep = 0;
-let subFreshSize = 0; // captured at spawn time to prove the child starts clean
-
-function offlineModel(input: unknown[], who: Who): OutputItem[] {
-  if (who === "sub") {
-    const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-    if (ran === 0) return [shellCall("s1", "cat package.json")];
-    return [say(
-      `[sub] Fresh ${subFreshSize}-item context, ran one lookup, returning only this summary: ` +
-      `the repo is an ESM TypeScript project — runtime dep "openai", dev deps "tsx" + "typescript".`
-    )];
-  }
-  // parent
-  if (parentStep === 0) {
-    parentStep++;
-    return [{
-      type: "function_call", id: "t1", call_id: "t1", name: "task",
-      arguments: JSON.stringify({
-        description: "Inspect package.json and report the project's runtime and dev tooling.",
-      }),
-    }];
-  }
-  return [say(
-    `[offline demo] The sub-agent reported: "${lastOutput(input)}" — I handed the digging to a ` +
-    `child with its own clean context and only its conclusion came back into my thread. ` +
-    `Set OPENAI_API_KEY for a real model.`
-  )];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: who === "sub" ? SUB_INSTRUCTIONS : INSTRUCTIONS,
+    input: input as never,
+    tools: who === "sub" ? SUB_TOOLS : TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The loop: returns the final text so a sub-agent can hand it back ────────
@@ -194,7 +146,6 @@ async function agentLoop(input: unknown[], who: Who): Promise<string> {
 async function spawnSubagent(description: string): Promise<string> {
   console.log(`\n\x1b[35m[subagent spawned]\x1b[0m ${description}`);
   const subInput: unknown[] = [{ role: "user", content: description }]; // clean context
-  subFreshSize = subInput.length;
   const result = await agentLoop(subInput, "sub"); // its own loop, its own tools
   console.log("\x1b[35m[subagent done]\x1b[0m");
   return result; // only the conclusion returns; the child's turns are dropped
@@ -204,9 +155,7 @@ async function spawnSubagent(description: string): Promise<string> {
 async function main(): Promise<void> {
   console.log("s06: Subagents (delegate to a fresh-context child)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a task, or q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const thread: unknown[] = [];

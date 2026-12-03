@@ -121,37 +121,22 @@ async function agentLoop(p, task) {
 }
 ```
 
-**Core insight**: the offline demo runs the **same task** across four providers — openai, a corp gateway, local ollama, and legacy-chat — and **prints each wire request**. You watch the URL and body shape change with the dialect (`/responses` carrying `input`, `/chat/completions` carrying `messages`) while the loop, the tool, and the task above it stay **identical every single time**. The chat path makes the point especially well: the adapter translates Codex's Responses calls into chat — which is exactly what a "translation proxy" (LiteLLM) does, and what older Codex did before chat was removed. What changes is never the loop — it's **which backend it points at, and which dialect it speaks**.
+You watch the URL and body shape change with the dialect (`/responses` carrying `input`, `/chat/completions` carrying `messages`) while the loop, the tool, and the task above it stay **identical every single time**. The chat path makes the point especially well: the adapter translates Codex's Responses calls into chat — which is exactly what a "translation proxy" (LiteLLM) does, and what older Codex did before chat was removed. What changes is never the loop — it's **which backend it points at, and which dialect it speaks**.
 
 ---
 
 ## Try It
 
-> **Teaching-demo note**: this chapter **talks to no real backend** — the local / custom / chat providers are all simulated by built-in "dialect-aware" scripted backends. It does really `echo` a command to prove the loop really executes tools, but it touches no files and sends no network requests. When `OPENAI_API_KEY` is set, only the openai path goes to the real Responses API.
-
-**No API key needed**: scripted backends drive the loop through all four providers, printing each wire request.
-
-**Setup** (first run):
+Install dependencies with `npm ci`. This chapter sends real requests to the selected provider. The default provider is OpenAI.
 
 ```sh
-npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to hit real OpenAI
+OPENAI_API_KEY=sk-... npm run s26
+MODEL_PROVIDER=ollama MODEL_ID=gpt-oss:20b npm run s26
+MODEL_PROVIDER=lmstudio MODEL_ID=your-loaded-model npm run s26
+MODEL_PROVIDER=legacy-chat MODEL_ID=your-loaded-model npm run s26
 ```
 
-**Run**:
-
-```sh
-npx tsx s26_local_models_providers/code.ts                          # offline demo: four providers, one task
-OPENAI_API_KEY=sk-... npx tsx s26_local_models_providers/code.ts    # the openai path hits the real API
-```
-
-Try these experiments:
-
-1. Just run it and compare the four blocks: openai / corp hit `/responses` with `input` in the body; legacy-chat hits `/chat/completions` with `messages`. The URL and shape change; the loop doesn't.
-2. Look at the ollama block: the model auto-switches to `gpt-oss:20b` and the base_url is `localhost:11434` — a "local model, no OpenAI involved" path.
-3. Note the line at the top of the legacy-chat block: `[real codex] wire_api = "chat" is no longer supported…` — that's the real error current Codex raises when loading config; the chat adapter in the demo plays the role of a "translation proxy."
-
-What to watch: across the four blocks, are the `$ echo …` and the final "Served by …" lines structurally identical? Which two lines are the only things that change (`POST <url>` and the body shape)?
+Start the local server before selecting a local provider. For a corporate gateway, set `MODEL_PROVIDER=corp`, `CORP_BASE_URL`, `CORP_API_KEY` and `MODEL_ID`. A comma-separated `MODEL_PROVIDER` runs the same task on multiple configured backends. Compare the request URL and the Responses versus Chat request encoding in `encodeRequest`.
 
 ---
 

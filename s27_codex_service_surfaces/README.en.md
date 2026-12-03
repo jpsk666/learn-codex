@@ -129,7 +129,7 @@ class McpServer {
 }
 ```
 
-**Core insight**: the demo's punchline is its last step — the MCP door uses `codex-reply` to continue **the very thread Door 1 (the CLI) just opened** (`thr_1`). Three frontends (in-process CLI, the wire-crossing app-server, the called mcp-server) share one `CodexEngine` and one session store, so any of them can pick up another's conversation. **What changes is never the loop, but which process the loop lives in, across which transport, and who drives it.** In the offline demo you can watch `thread=thr_1` get pushed to 4 items by the CLI, then to 6 by MCP — proof that it really is the same engine and the same thread.
+**Core insight**: the demo's punchline is its last step — the MCP door uses `codex-reply` to continue **the very thread Door 1 (the CLI) just opened** (`thr_1`).
 
 ---
 
@@ -137,25 +137,25 @@ class McpServer {
 
 > **Teaching-demo note**: the code only creates a "workspace" with `README.md`/`app.ts` under the system temp dir (`os.tmpdir()`); it never touches your project.
 
-**Runs with no API key**: this chapter is a **self-running demo**, no REPL. Without `OPENAI_API_KEY` a scripted model drives the loop — it runs one shell command, then replies with a message that *cites its thread id, turn number and model/sandbox/approval*, so you can watch every door's settings reach the same engine.
+**Model setup**: set `OPENAI_API_KEY` and optionally `MODEL_ID`. This self-running chapter sends real model requests through each service surface.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s27_codex_service_surfaces/code.ts                       # offline demo: three doors, one engine
+npx tsx s27_codex_service_surfaces/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s27_codex_service_surfaces/code.ts # real model
 ```
 
 Try these experiments:
 
-1. Run it and read each door's `[offline demo]` line: Door 1 is `sandbox=workspace-write`, Door 2 is configured to `sandbox=read-only` by `thread/start`, and Door 3's `codex` tool passes `approval-policy=never` — **same engine, each with its own config**.
+1. Run it and read each door's `[model run]` line: Door 1 is `sandbox=workspace-write`, Door 2 is configured to `sandbox=read-only` by `thread/start`, and Door 3's `codex` tool passes `approval-policy=never` — **same engine, each with its own config**.
 2. Watch the last step: `codex-reply` continues `thr_1` (the thread Door 1 opened); its "turn 2, 6 items" proves the session store is shared.
 3. Run once with a real key: the engine, the three frontends and the event stream are unchanged — only `callModel` becomes a real Responses call, and `codex-reply` still continues the conversation.
 

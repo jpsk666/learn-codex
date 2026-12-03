@@ -20,7 +20,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s10_instructions/code.ts                          # offline demo (no key)
+ *     npx tsx s10_instructions/code.ts                          # requires model credentials
  *     npx tsx s10_instructions/code.ts --profile deep           # resolve a named profile
  *     OPENAI_API_KEY=sk-... npx tsx s10_instructions/code.ts    # real model
  */
@@ -32,7 +32,6 @@ import { fileURLToPath } from "node:url";
 import * as readline from "node:readline";
 
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // ── NEW in s10: layer 1 — the built-in base instructions ───────────────────
 // Ships with the harness (Codex keeps its base prompt inside codex-rs). Always on.
@@ -150,54 +149,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL, // resolved from the config layers, not hardcoded
-      instructions: INSTRUCTIONS, // assembled from base + AGENTS.md
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: EFFORT }, // resolved too
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline stand-in: it checks `git status` first *because the project layer
-// (AGENTS.md) says to* — proof the assembled instructions drove its behavior.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    return [
-      {
-        type: "function_call",
-        id: "call_1",
-        call_id: "call_1",
-        name: "shell",
-        arguments: JSON.stringify({ command: "git status --short 2>/dev/null || echo '(not a git repo)'" }),
-      },
-    ];
-  }
-  const cited = INSTRUCTIONS.includes("git status")
-    ? "the project layer (AGENTS.md) told me to check `git status` before finishing"
-    : "no project rule applied (AGENTS.md was not loaded)";
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text:
-            `[offline demo] I ran \`git status\` first because ${cited}. My instructions were ` +
-            `assembled at runtime from layers, and the config resolved model=${MODEL}, ` +
-            `effort=${EFFORT}. Set OPENAI_API_KEY for a real model — the assembly is identical.`,
-        },
-      ],
-    },
-  ];
+  const resp = await openai.responses.create({
+    model: MODEL, // resolved from the config layers, not hardcoded
+    instructions: INSTRUCTIONS, // assembled from base + AGENTS.md
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: EFFORT }, // resolved too
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core loop (unchanged from s01) ──────────────────────────────────────
@@ -245,9 +207,7 @@ async function main(): Promise<void> {
       `          provider=${resolved.provider}  profile=${resolved.profileUsed}\n`
   );
   console.log(
-    OFFLINE
-      ? "Offline demo model (no key). Type a task, or q to quit.\n"
-      : "Type a task, or q to quit.\n"
+    "Type a task, or q to quit.\n"
   );
 
   const rl = readline.createInterface({ input: process.stdin, terminal: false });

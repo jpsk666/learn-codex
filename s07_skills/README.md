@@ -94,7 +94,7 @@ if (call.name === "load_skill") {
 input.push({ type: "function_call_output", call_id: call.call_id, output: result });
 ```
 
-组装起来：启动 → 扫描出目录进系统提示 → 模型看到任务匹配某技能 → 调 `load_skill` → 完整规则进上下文 → 按规则执行。本章自带两个示例技能（`code-review`、`commit-message`），离线 demo 会把「匹配 → 加载 → 照做」完整演一遍。
+组装起来：启动 → 扫描出目录进系统提示 → 模型看到任务匹配某技能 → 调 `load_skill` → 完整规则进上下文 → 按规则执行。
 
 **核心洞察**：技能不是「更大的系统提示」，而是**把知识从「常驻成本」变成「按需成本」**。目录让模型知道「有什么」，正文让它知道「怎么做」——前者便宜到可以每轮都带，后者贵到只在真正需要时才付。
 
@@ -102,21 +102,21 @@ input.push({ type: "function_call_output", call_id: call.call_id, output: result
 
 ## 试一下
 
-> **教学 demo 提示**：本章从 `s07_skills/skills/` 读取两个示例技能（`code-review`、`commit-message`）。离线 demo 会执行 `git status --short` 来演示「加载技能后照它做」。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，内置离线模型会判断任务匹配哪个技能、调 `load_skill` 注入完整规则、再按规则跑一条命令收尾。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s07_skills/code.ts                # 离线 demo 模型
+npx tsx s07_skills/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s07_skills/code.ts   # 真实模型
 ```
 

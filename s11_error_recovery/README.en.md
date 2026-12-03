@@ -109,27 +109,27 @@ async function callModelWithRecovery(input: unknown[]): Promise<OutputItem[]> {
 const output = await callModelWithRecovery(input); // ← s11: wrapped, not raw
 ```
 
-**Core insight**: error recovery doesn't change the agent's *shape* — the loop is the same loop, the tools are the same tools. It just turns "call the model" from a one-shot success-or-die operation into a *recoverable attempt*. In the offline demo, the scripted model is set up to **fail three times first** (429 → 529 → context overflow), so you can watch all three recovery paths run, and only on the fourth attempt does it actually get through, run the tool, and wrap up.
+**Core insight**: error recovery doesn't change the agent's *shape* — the loop is the same loop, the tools are the same tools. It just turns "call the model" from a one-shot success-or-die operation into a *recoverable attempt*.
 
 ---
 
 ## Try It
 
-> **Teaching demo note**: the code runs shell commands the model generates (`ls -la` in the offline demo). Run it in a scratch directory.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, the chapter's offline scripted model **deliberately fails three times first** (rate limit, overload, context overflow), running every recovery path in full before it finally succeeds.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s11_error_recovery/code.ts                # offline demo model
+npx tsx s11_error_recovery/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s11_error_recovery/code.ts   # real model
 ```
 

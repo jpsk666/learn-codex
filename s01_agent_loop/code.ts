@@ -25,7 +25,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s01_agent_loop/code.ts          # offline demo model (no key needed)
+ *     npx tsx s01_agent_loop/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s01_agent_loop/code.ts   # real model
  */
 
@@ -35,10 +35,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-
-// No API key (or CODEX_OFFLINE=1)? Fall back to a scripted offline model so
-// you can watch the loop work without spending tokens. Set a key for the real thing.
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // The harness-level instructions. Codex assembles these from AGENTS.md,
 // config.toml and built-ins (chapter s10); here we hardcode one string.
@@ -88,8 +84,7 @@ function runShell(command: string): string {
 }
 
 // ── Model adapter ───────────────────────────────────────────────────────────
-// Both branches return the same thing: a list of Responses API output items.
-// The loop below therefore never changes — only the model behind it does.
+// The model returns Responses API output items for the loop below.
 type OutputItem = {
   type: string;
   id?: string;
@@ -99,59 +94,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" }, // Codex runs on reasoning models
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// A tiny scripted stand-in for the model. It decides to run a couple of shell
-// commands, reads the outputs, then answers — enough to exercise the loop.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter(
-    (i) => (i as { type?: string }).type === "function_call_output"
-  ).length;
-
-  const call = (id: string, command: string): OutputItem => ({
-    type: "function_call",
-    id,
-    call_id: id,
-    name: "shell",
-    arguments: JSON.stringify({ command }),
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" }, // Codex runs on reasoning models
   });
-
-  if (ran === 0) return [call("call_1", "ls -la")];
-  if (ran === 1) return [call("call_2", "git branch --show-current 2>/dev/null || echo '(not a git repo)'")];
-
-  const listing = String(
-    (input.find((i) => (i as { type?: string }).type === "function_call_output") as {
-      output?: string;
-    })?.output ?? ""
-  ).split("\n").length;
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text:
-            `[offline demo] I ran the shell tool twice and read the results. ` +
-            `The directory listing had ~${listing} lines. Set OPENAI_API_KEY to run ` +
-            `against a real model — the loop above stays exactly the same.`,
-        },
-      ],
-    },
-  ];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core pattern: keep calling tools until the model stops ─────────────
@@ -189,9 +142,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s01: The Agent Loop (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a task, or q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });

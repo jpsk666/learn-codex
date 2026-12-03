@@ -94,7 +94,7 @@ if (call.name === "load_skill") {
 input.push({ type: "function_call_output", call_id: call.call_id, output: result });
 ```
 
-Assembled: startup → scan the catalog into the system prompt → the model sees the task match a skill → calls `load_skill` → the full rules enter the context → it follows them. This chapter ships two example skills (`code-review`, `commit-message`), and the offline demo acts out the whole "match → load → follow" flow.
+Assembled: startup → scan the catalog into the system prompt → the model sees the task match a skill → calls `load_skill` → the full rules enter the context → it follows them.
 
 **Core insight**: a skill is not "a bigger system prompt" — it turns knowledge from a **fixed cost into an on-demand cost**. The catalog tells the model *what exists*; the body tells it *how to do it*. The former is cheap enough to carry every turn; the latter is expensive enough to pay for only when truly needed.
 
@@ -102,21 +102,21 @@ Assembled: startup → scan the catalog into the system prompt → the model see
 
 ## Try It
 
-> **Teaching demo note**: this chapter reads two example skills (`code-review`, `commit-message`) from `s07_skills/skills/`. The offline demo runs `git status --short` to show "load the skill, then follow it."
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, the built-in offline model decides which skill the task matches, calls `load_skill` to inject the full rules, then runs one command by those rules to wrap up.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s07_skills/code.ts                # offline demo model
+npx tsx s07_skills/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s07_skills/code.ts   # real model
 ```
 

@@ -27,7 +27,7 @@
  *
  * Run it (self-running narrated demo):
  *     npm install
- *     npx tsx s19_mcp_servers/code.ts                       # offline demo
+ *     npx tsx s19_mcp_servers/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s19_mcp_servers/code.ts # real model
  */
 
@@ -37,8 +37,7 @@ import * as readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
 
 const SELF = fileURLToPath(import.meta.url);
 const NODE = process.execPath;
@@ -189,36 +188,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: "You are a coding agent. Answer using the mcp__* tools. Act, don't explain.",
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-// Scripted stand-in: drive three bridged MCP tools across two servers.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (n: number, name: string, args: Json): OutputItem =>
-    ({ type: "function_call", id: `call_${n}`, call_id: `call_${n}`, name, arguments: JSON.stringify(args) });
-  switch (ran) {
-    case 0: return [call(1, "mcp__docs__search", { query: "agent loop" })];
-    case 1: return [call(2, "mcp__docs__get_page", { id: "s01" })];
-    case 2: return [call(3, "mcp__deploy__trigger", { env: "staging" })];
-    default:
-      return [{ type: "message", content: [{ type: "output_text", text:
-        "[offline demo] Answered via three bridged MCP tools across two child-process servers: " +
-        "docs.search + docs.get_page (readOnly) and deploy.trigger (destructive). The agent never " +
-        "knew these were external processes — it only saw ordinary function tools named " +
-        "mcp__<server>__<tool>. Set OPENAI_API_KEY to drive it for real." }] }];
-  }
-}
+  const openai = new OpenAI();
 
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: "You are a coding agent. Answer using the mcp__* tools. Act, don't explain.",
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
+}
 // ── The core pattern (UNCHANGED since s01): loop until the model stops ──────
 async function agentLoop(input: unknown[]): Promise<string> {
   for (;;) {
@@ -245,7 +225,7 @@ async function agentLoop(input: unknown[]): Promise<string> {
 // ── Self-running narrated demo ────────────────────────────────────────────────
 async function main(): Promise<void> {
   console.log("s19: The MCP Tool Bridge (Codex-style)");
-  console.log(OFFLINE ? "Offline demo model (no OPENAI_API_KEY) — real MCP servers over stdio JSON-RPC.\n" : `Model: ${MODEL}.\n`);
+  console.log(`Model: ${MODEL}.\n`);
 
   console.log("\x1b[2m# ~/.codex/config.toml — how these two servers are declared:\x1b[0m");
   for (const [name, def] of Object.entries(MCP_CONFIG)) {

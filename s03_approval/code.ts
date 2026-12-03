@@ -23,7 +23,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s03_approval/code.ts                  # offline demo (policy: on-request)
+ *     npx tsx s03_approval/code.ts                  # requires model credentials
  *     APPROVAL_POLICY=untrusted npx tsx s03_approval/code.ts
  *     OPENAI_API_KEY=sk-... npx tsx s03_approval/code.ts   # real model
  */
@@ -36,7 +36,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // ── NEW in s03: approval_policy ───────────────────────────────────────────
 // The four Codex modes, read from config (here: an env var, like config.toml).
@@ -154,7 +153,7 @@ function dispatch(name: string, argsJson: string): string {
   }
 }
 
-// ── Model adapter (Responses API output items, online or offline) ─────────
+// ── Model adapter (Responses API output items, Responses API) ─────────
 type OutputItem = {
   type: string;
   id?: string;
@@ -163,56 +162,16 @@ type OutputItem = {
   arguments?: string;
   content?: { type: string; text?: string }[];
 };
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline scripted model: one turn that mixes a safe write with a DANGEROUS
-// command, so you can watch the policy hold the dangerous one for approval.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (id: string, name: string, args: Record<string, unknown>): OutputItem => ({
-    type: "function_call",
-    id,
-    call_id: id,
-    name,
-    arguments: JSON.stringify(args),
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
   });
-  if (ran === 0) {
-    return [
-      call("c1", "write_file", { path: "agent_scratch/keep.txt", content: "keep me\n" }),
-      call("c2", "shell", { command: "rm -rf agent_scratch" }), // danger: held for approval
-    ];
-  }
-  const denials = input.filter((i) =>
-    (i as { output?: string }).output?.includes("denied by approval_policy")
-  ).length;
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text:
-            `[offline demo] policy=${POLICY}: the model attempted a safe write AND a dangerous ` +
-            `\`rm -rf\`. ${denials} call(s) were held and denied, each returning an error item ` +
-            `to the model; the rest ran. Try APPROVAL_POLICY=untrusted|on-failure|never. ` +
-            `Set OPENAI_API_KEY for a real model.`,
-        },
-      ],
-    },
-  ];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The agent loop: s02's dispatch, now gated by approval_policy ──────────
@@ -296,9 +255,7 @@ function createLineReader(): { question(prompt: string): Promise<string | null>;
 async function main(): Promise<void> {
   console.log("s03: approval_policy — a Gate Before Execution (Codex-style)");
   console.log(
-    OFFLINE
-      ? `Offline demo model (no OPENAI_API_KEY). approval_policy=${POLICY}. Type a task, or q to quit.\n`
-      : `Model: ${MODEL}. approval_policy=${POLICY}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. approval_policy=${POLICY}. Type a task, or q to quit.\n`
   );
 
   const io = createLineReader();

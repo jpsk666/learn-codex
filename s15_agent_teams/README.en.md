@@ -105,19 +105,19 @@ The core insight: **teammates share information, not a context**. The `researche
 
 > **Teaching demo note**: the code creates an `s15-team-*` scratch directory under the system temp dir (`os.tmpdir()`) and writes `agent-loop.md` there — it doesn't touch your project files.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — `researcher` and `writer` each follow a script through the full "research → send → wait → write → reply" hand-off.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s15_agent_teams/code.ts                # offline demo model
+npx tsx s15_agent_teams/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s15_agent_teams/code.ts   # real model
 ```
 

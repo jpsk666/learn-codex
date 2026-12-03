@@ -21,7 +21,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s07_skills/code.ts          # offline demo model (no key needed)
+ *     npx tsx s07_skills/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s07_skills/code.ts   # real model
  */
 
@@ -34,7 +34,6 @@ import { fileURLToPath } from "node:url";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // Resolve skills/ next to this file, so the demo works from any CWD.
 const SKILLS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "skills");
@@ -136,49 +135,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// ── Offline demo: the task matches a skill → load it → follow it ───────────
-const call = (id: string, name: string, args: unknown): OutputItem => ({
-  type: "function_call", id, call_id: id, name, arguments: JSON.stringify(args),
-});
-const say = (text: string): OutputItem => ({
-  type: "message", content: [{ type: "output_text", text }],
-});
-
-let pickedSkill = "";
-function offlineModel(input: unknown[]): OutputItem[] {
-  const outputs = input.filter((i) => (i as { type?: string }).type === "function_call_output");
-  if (outputs.length === 0) {
-    const task = input
-      .filter((i) => (i as { role?: string }).role === "user")
-      .map((i) => String((i as { content?: unknown }).content))
-      .join(" ")
-      .toLowerCase();
-    pickedSkill = /commit/.test(task) ? "commit-message" : "code-review";
-    return [call("k1", "load_skill", { name: pickedSkill })];
-  }
-  if (outputs.length === 1) return [call("g1", "shell", { command: "git status --short" })];
-  return [say(
-    `[offline demo] The task matched the "${pickedSkill}" skill, so I loaded it on demand, ` +
-    `gathered the change with one command, and applied the skill's rules to it. The full ` +
-    `instructions entered the context only because they were needed — they were never in the ` +
-    `system prompt. Set OPENAI_API_KEY for a real model.`
-  )];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The loop: identical to s01, plus a dispatch on the tool name ───────────
@@ -216,9 +183,7 @@ async function main(): Promise<void> {
   console.log("s07: Skills (on-demand knowledge loading)");
   console.log(`Scanned ${SKILL_REGISTRY.size} skill(s) from ${path.relative(CWD, SKILLS_DIR) || "skills/"}.`);
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a task, or q to quit.\n"
-      : `Model: ${MODEL}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. Type a task, or q to quit.\n`
   );
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const thread: unknown[] = [];

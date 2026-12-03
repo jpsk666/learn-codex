@@ -108,19 +108,19 @@ The core insight: **a worktree is "another directory in the same repo", not "ano
 
 > **Teaching demo note**: the code builds a **real git repository** under the system temp dir (`os.tmpdir()`) with `git init`, then runs `worktree add`, `commit` and `merge` — all inside that temp directory, never touching your project.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — alice and bob each claim a task and rewrite the same `app.txt` in their own worktrees, then it demonstrates one clean merge and one real conflict, narrated throughout.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s18_worktree_isolation/code.ts                # offline demo model
+npx tsx s18_worktree_isolation/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s18_worktree_isolation/code.ts   # real model
 ```
 

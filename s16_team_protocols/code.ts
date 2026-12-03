@@ -19,7 +19,7 @@
  *
  * Run it (self-running narrated demo):
  *     npm install
- *     npx tsx s16_team_protocols/code.ts                       # offline demo
+ *     npx tsx s16_team_protocols/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s16_team_protocols/code.ts # real model
  */
 
@@ -29,8 +29,8 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
@@ -110,44 +110,16 @@ type OutputItem = {
 };
 
 async function callModel(input: unknown[], who: string): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        `You are teammate '${who}'. Fulfill the assigned request by calling ` +
-        `write_file once, then reply with a one-line result.`,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, who);
-}
-
-function offlineModel(input: unknown[], who: string): OutputItem[] {
-  const done = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const req = String((input[0] as { content?: string })?.content ?? "task");
-  if (done === 0) {
-    return [
-      {
-        type: "function_call",
-        id: `call_${who}`,
-        call_id: `call_${who}`,
-        name: "write_file",
-        arguments: JSON.stringify({
-          filename: `${who}-${seq}.md`,
-          content: `# ${req.slice(0, 40)}\n\nProduced by teammate '${who}'.\n`,
-        }),
-      },
-    ];
-  }
-  return [
-    {
-      type: "message",
-      content: [{ type: "output_text", text: `[offline demo] ${who} finished: ${req.slice(0, 40)}` }],
-    },
-  ];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      `You are teammate '${who}'. Fulfill the assigned request by calling ` +
+      `write_file once, then reply with a one-line result.`,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── A teammate: loop on its mailbox; requests get work, broadcasts get noted ──
@@ -243,9 +215,7 @@ class Lead {
 async function main(): Promise<void> {
   console.log("s16: Coordination Contracts (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). A lead routes typed envelopes to teammates.\n"
-      : `Model: ${MODEL}. A lead routes typed envelopes to teammates.\n`
+    `Model: ${MODEL}. A lead routes typed envelopes to teammates.\n`
   );
 
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "s16-team-"));

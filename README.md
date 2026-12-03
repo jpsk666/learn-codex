@@ -11,7 +11,7 @@
 
 > A course on rebuilding a Codex-style coding-agent harness in **TypeScript**: **Part I (s01–s20)** progresses from a 30-line Agent Loop to a multi-agent platform; **Part II (s21–s28)** goes deep on the real Codex product surface — the CLI, `config.toml`, plugins, built-in multimodal tools, local models, the service forms, the safety model, and Review/CI/Cloud.
 >
-> Bilingual (zh/en) · every chapter runnable · built-in offline demo model · interactive docs site
+> Bilingual (zh/en) · every chapter runnable · real model APIs · interactive docs site
 
 ---
 
@@ -161,20 +161,20 @@ flowchart TD
 
 ## How to Read
 
-- **To understand the principles** → read from s01 in order: each chapter's `## The Problem` and `## The Solution` first, then run the offline demo, then `## Into the Codex source` to compare with the real implementation.
+- **To understand the principles** → read from s01 in order: each chapter's `## The Problem` and `## The Solution` first, then run the demo with your configured model, then `## Into the Codex source` to compare with the real implementation.
 - **To look up one mechanism** → jump straight to that chapter; each is self-contained.
 - **To use the real Codex** → start with s21 (the CLI) and s22 (config) in Part II.
 - **中文读者** → read [README-zh.md](./README-zh.md); every chapter also has a Chinese `README.md`, and the docs site has a zh/en toggle in the header.
 
 ## Quick Start
 
-**Requirements**: Node.js ≥ 18 (20/22 recommended).
+**Requirements**: Node.js 22 (matches CI).
 
 ```sh
 npm install
 ```
 
-**Run any chapter** (no API key needed — a built-in offline demo model shows you the full loop):
+**Run any chapter** (set `OPENAI_API_KEY` first)
 
 ```sh
 npx tsx s01_agent_loop/code.ts
@@ -182,16 +182,16 @@ npx tsx s24_plugins_apps_hooks/code.ts
 # …any sNN_*/code.ts
 ```
 
-**Run against a real model** (optional): `cp .env.example .env` and fill in `OPENAI_API_KEY`, or inject it inline:
+Set credentials in your shell before running model-backed chapters.
 
 ```sh
 OPENAI_API_KEY=sk-... npx tsx s01_agent_loop/code.ts
 ```
 
-**Offline smoke-test every chapter**:
+**Check every chapter without model requests**
 
 ```sh
-npm test          # runs all 28 chapters, same as CI
+npm test          # type and syntax checks for all chapters
 ```
 
 ## The Docs Site
@@ -217,7 +217,7 @@ learn-codex/
 │       # 28 chapters: README.md (zh) + README.en.md + code.ts + images/*.svg
 ├── web/                                   # Next.js interactive docs site
 │   └── scripts/extract-content.ts         # build-time chapter → JSON extractor
-├── scripts/run-all.ts                     # offline smoke test for all chapters
+├── scripts/run-all.ts                     # type and syntax checks for all chapters
 ├── spec/TEMPLATE.md                       # chapter authoring spec (read before contributing)
 └── .github/workflows/
     ├── ci.yml                             # typecheck + chapter smoke + site build
@@ -226,7 +226,7 @@ learn-codex/
 
 ## What Makes It Different
 
-- **Runnable, not screenshots**: every `code.ts` runs standalone, with a built-in **offline scripted model** — you can watch the full "call → execute → feed back" loop with no API key, and all 28 chapters are green in CI.
+- Every `code.ts` runs standalone against the configured model API. CI checks chapter types and syntax without model requests.
 - **Faithful to the real Codex**: mechanisms are grounded in the open-source [`openai/codex`](https://github.com/openai/codex) (`codex-rs`), and the product surface in a real local CLI — nothing invented.
 - **Two tracks — rebuild & master**: Part I teaches you to *build* it, Part II to *use*, *configure* and *extend* it.
 - **Bilingual**: content and docs site in Chinese and English.

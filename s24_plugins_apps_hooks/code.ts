@@ -28,7 +28,7 @@
  * server), then runs the s01 loop so you can watch every hook fire — including a
  * PreToolUse guard that BLOCKS a dangerous command before it ever runs.
  *
- * Run it (offline, no key needed — a scripted model drives the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s24_plugins_apps_hooks/code.ts        # narrated plugin + hook trace
  *     OPENAI_API_KEY=sk-... npx tsx s24_plugins_apps_hooks/code.ts   # real model
@@ -37,8 +37,7 @@
 import OpenAI from "openai";
 import { execSync } from "node:child_process";
 
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 
 // Narration goes to stderr so the trace stays readable; nothing here needs stdout.
@@ -185,30 +184,17 @@ function runShell(command: string): string {
   }
 }
 
-// ── Model adapter: real Responses API, or a scripted offline stand-in ────────
+// ── Model adapter: Responses API ────────
 type OutputItem = { type: string; id?: string; call_id?: string; name?: string; arguments?: string; content?: { type: string; text?: string }[] };
-const fnCall = (id: string, command: string): OutputItem => ({ type: "function_call", id, call_id: id, name: "shell", arguments: JSON.stringify({ command }) });
 
 async function callModel(thread: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: "You are Codex, a coding agent. Use the shell tool. Tidy the workspace, then report.",
-      input: thread as never,
-      tools: TOOLS,
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  // Offline: first try a destructive command (the PreToolUse hook blocks it),
-  // then a safe one, then finish — so every hook fires in one short run.
-  const ran = thread.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) return [fnCall("c1", "rm -rf ./dist && echo cleaned")]; // → blocked by guard-rm
-  if (ran === 1) return [fnCall("c2", "ls -1")]; // → allowed; PostToolUse audits it
-  const text =
-    "[offline demo] Done. The destructive `rm -rf` was blocked by the plugin's PreToolUse " +
-    "hook before it ran; the safe `ls` ran and was audited by PostToolUse. Same loop as " +
-    "s01 — the plugin only registered capabilities and hooks around it. Set OPENAI_API_KEY for a real model.";
-  return [{ type: "message", content: [{ type: "output_text", text }] }];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: "You are Codex, a coding agent. Use the shell tool. Tidy the workspace, then report.",
+    input: thread as never,
+    tools: TOOLS,
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The s01 loop, now with hooks fired around it (loop body itself unchanged) ─
@@ -244,7 +230,7 @@ async function agentLoop(reg: Registry, prompt: string): Promise<void> {
 // ── Self-running narrated demo ────────────────────────────────────────────────
 async function main(): Promise<void> {
   say("s24", "Plugins, Apps & Hooks (Codex-style)");
-  say("s24", OFFLINE ? "offline demo model — a scripted two-call run" : `model: ${MODEL}`);
+  say("s24", `model: ${MODEL}`);
 
   const reg = new Registry();
   say("market", "codex plugin marketplace add ./local   (register a marketplace source)");

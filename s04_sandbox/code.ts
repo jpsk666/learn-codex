@@ -23,7 +23,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s04_sandbox/code.ts                       # offline demo (workspace-write)
+ *     npx tsx s04_sandbox/code.ts                       # requires model credentials
  *     SANDBOX_MODE=read-only npx tsx s04_sandbox/code.ts
  *     OPENAI_API_KEY=sk-... npx tsx s04_sandbox/code.ts # real model
  */
@@ -37,7 +37,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // ── NEW in s04: sandbox_mode ──────────────────────────────────────────────
 // The writable root under workspace-write is the directory you launched from.
@@ -193,7 +192,7 @@ function sandboxedDispatch(call: OutputItem): string {
   }
 }
 
-// ── Model adapter (Responses API output items, online or offline) ─────────
+// ── Model adapter (Responses API output items, Responses API) ─────────
 type OutputItem = {
   type: string;
   id?: string;
@@ -202,58 +201,16 @@ type OutputItem = {
   arguments?: string;
   content?: { type: string; text?: string }[];
 };
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline scripted model: one turn that writes INSIDE the workspace, reads it
-// back, tries to write OUTSIDE (../), and writes via shell — so you can watch
-// the sandbox allow the inside writes and refuse the escape.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (id: string, name: string, args: Record<string, unknown>): OutputItem => ({
-    type: "function_call",
-    id,
-    call_id: id,
-    name,
-    arguments: JSON.stringify(args),
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
   });
-  if (ran === 0) {
-    return [
-      call("c1", "write_file", { path: "agent_scratch/note.md", content: "inside the workspace\n" }),
-      call("c2", "read_file", { path: "agent_scratch/note.md" }),
-      call("c3", "write_file", { path: "../s04_outside.txt", content: "escape the workspace!\n" }),
-      call("c4", "shell", { command: "echo hi > agent_scratch/shell.txt" }),
-    ];
-  }
-  const blocked = input.filter((i) =>
-    (i as { output?: string }).output?.includes("blocked by sandbox_mode")
-  ).length;
-  return [
-    {
-      type: "message",
-      content: [
-        {
-          type: "output_text",
-          text:
-            `[offline demo] sandbox_mode=${MODE}: the model tried 4 calls in one turn — ` +
-            `${blocked} were refused by the sandbox and returned as error items; the rest ran. ` +
-            `Try SANDBOX_MODE=read-only|danger-full-access. Set OPENAI_API_KEY for a real model.`,
-        },
-      ],
-    },
-  ];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The agent loop: s02's dispatch, now behind the sandbox layer ──────────
@@ -298,9 +255,7 @@ function summarize(argsJson: string): string {
 async function main(): Promise<void> {
   console.log("s04: sandbox_mode — a Hard Boundary at Execution (Codex-style)");
   console.log(
-    OFFLINE
-      ? `Offline demo model (no OPENAI_API_KEY). sandbox_mode=${MODE}. Type a task, or q to quit.\n`
-      : `Model: ${MODEL}. sandbox_mode=${MODE}. Type a task, or q to quit.\n`
+    `Model: ${MODEL}. sandbox_mode=${MODE}. Type a task, or q to quit.\n`
   );
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });

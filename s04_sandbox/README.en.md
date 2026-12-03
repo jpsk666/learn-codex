@@ -104,13 +104,13 @@ The key insight: **approval and the sandbox answer two different questions**. Ap
 
 > **Teaching demo note**: the code creates `agent_scratch/` in the current directory and writes into it, and it also **deliberately tries** to write `../s04_outside.txt` (out of bounds — the sandbox blocks it). Run it in a scratch directory.
 
-**No API key needed**: the default is `sandbox_mode=workspace-write`. The offline model issues 4 calls in **one turn** — write inside the workspace, read it back, write out of bounds via `../`, and a shell command that writes — so you can watch "inside allowed, escape refused". Switch modes with an env var and try all three.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

@@ -113,21 +113,21 @@ The key is **decoupling**: the scheduler doesn't know the agent loop exists, and
 
 ## Try It
 
-> **Teaching demo note**: the offline demo runs read-only shell commands (`git status`, etc.). Run it in a scratch directory; the real approval + sandbox system is s03/s04.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — it picks a read-only command for the task, runs it, and reports, walking the whole "trigger → enqueue → dispatch → run a turn" path.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s14_automations/code.ts                # offline demo model
+npx tsx s14_automations/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s14_automations/code.ts   # real model
 ```
 

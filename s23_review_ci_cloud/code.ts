@@ -25,7 +25,7 @@
  *
  * Run it (self-running demo, builds a temp git repo with planted bugs):
  *     npm install
- *     npx tsx s23_review_ci_cloud/code.ts                       # offline demo (no key)
+ *     npx tsx s23_review_ci_cloud/code.ts                       # requires model credentials
  *     npx tsx s23_review_ci_cloud/code.ts > events.jsonl        # capture just the stream
  *     OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # real model
  */
@@ -37,8 +37,8 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 
 // Human narration -> stderr, so stdout carries ONLY the machine-readable stream,
 // exactly like `codex exec --json` (pipe stdout to a file or jq; watch stderr live).
@@ -185,43 +185,19 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 async function callModel(input: unknown[], opts: ExecOptions): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: opts.instructions, // review-mode system prompt
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-      // --output-schema → constrain the final message via Structured Outputs.
-      ...(opts.schema
-        ? { text: { format: { type: "json_schema" as const, name: "review_findings", schema: opts.schema, strict: true } } }
-        : {}),
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: opts.instructions, // review-mode system prompt
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+    // --output-schema → constrain the final message via Structured Outputs.
+    ...(opts.schema
+      ? { text: { format: { type: "json_schema" as const, name: "review_findings", schema: opts.schema, strict: true } } }
+      : {}),
+  });
+  return resp.output as unknown as OutputItem[];
 }
-// Offline stand-in reviewer: it opens the changed file for line numbers, then
-// emits the findings as schema-shaped JSON — the same flow a real review takes.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    return [{
-      type: "function_call", id: "call_read", call_id: "call_read", name: "shell",
-      arguments: JSON.stringify({ command: "cat -n src/login.ts" }),
-    }];
-  }
-  const result: ReviewResult = {
-    overall_correctness: "patch is incorrect",
-    findings: [
-      { title: "shouldLock comparison is inverted", body: "Now locks a user on their FIRST failed attempt and never locks a brute-force attacker past the limit. Restore `failedAttempts > MAX_ATTEMPTS`.", file: "src/login.ts", line: 8, severity: "high" },
-      { title: "Token accepted at the exact expiry instant", body: "`now <= expiresAt` keeps a token valid one instant past expiry. Should be `now < expiresAt`.", file: "src/login.ts", line: 4, severity: "medium" },
-      { title: "attemptsLeft goes negative", body: "Operands swapped (`failedAttempts - MAX_ATTEMPTS`), so the remaining-try count is negative for normal users. Restore `MAX_ATTEMPTS - failedAttempts`.", file: "src/login.ts", line: 12, severity: "low" },
-    ],
-  };
-  return [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(result) }] }];
-}
-
 // ── NEW in s23: the headless exec path (`codex exec`) ────────────────────────
 // Runs ONE task to completion with no human. With json:true it streams the run as
 // JSONL events; with schema set it validates the final message. Returns the final
@@ -233,7 +209,7 @@ interface ExecOptions {
   schema?: Record<string, unknown>; // --output-schema
 }
 function approxUsage(input: unknown[]): Record<string, number> {
-  const chars = JSON.stringify(input).length; // offline estimate; real Codex reports exact usage
+  const chars = JSON.stringify(input).length; // approximate estimate; real Codex reports exact usage
   return { input_tokens: Math.ceil(chars / 4), cached_input_tokens: 0, output_tokens: Math.ceil(chars / 24), reasoning_output_tokens: 0 };
 }
 async function codexExec(prompt: string, opts: ExecOptions): Promise<string> {
@@ -269,7 +245,7 @@ async function codexExec(prompt: string, opts: ExecOptions): Promise<string> {
 // ── Self-running narrated demo ────────────────────────────────────────────────
 async function main(): Promise<void> {
   say("s23", "Review Mode & Headless Runs (Codex-style)");
-  say("s23", OFFLINE ? "offline demo model (no key) — a scripted reviewer" : `model: ${MODEL}`);
+  say("s23", `model: ${MODEL}`);
 
   // 1. Stage the work: a repo whose uncommitted diff hides three regressions.
   const repo = buildSampleRepo();

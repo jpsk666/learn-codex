@@ -20,8 +20,8 @@
  *                                     responses-only now; "chat" was removed)
  *
  * This chapter builds a provider registry + a wire_api adapter, then runs the SAME
- * scripted task over openai / a corp gateway / local ollama / a chat-only backend,
- * printing each wire request so you SEE the dialect change while the loop does not.
+ * task over a selected OpenAI / custom / local provider,
+ * printing each request URL while the adapter encodes the selected wire format.
  *
  * ACCURACY NOTE (verified against codex v0.144.6): current Codex speaks ONLY the
  * Responses wire — `wire_api = "chat"` errors with "no longer supported" (see
@@ -29,16 +29,14 @@
  * Responses-compatible endpoint; a chat-only backend needs a translation proxy. The
  * chat adapter below MODELS that proxy so you can see what the wire_api layer hides.
  *
- * Run it (offline, no key needed — scripted backends drive the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s26_local_models_providers/code.ts
  *     OPENAI_API_KEY=sk-... npx tsx s26_local_models_providers/code.ts   # real OpenAI run
  */
 
-import OpenAI from "openai";
 import { execSync } from "node:child_process";
 
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
 const cyan = (s: string) => `\x1b[36m${s}\x1b[0m`;
 
@@ -57,7 +55,7 @@ interface ModelProviderInfo {
 }
 
 const REGISTRY: Record<string, ModelProviderInfo> = {
-  openai: { id: "openai", name: "OpenAI", baseUrl: "https://api.openai.com/v1", envKey: "OPENAI_API_KEY", wireApi: "responses" },
+  openai: { id: "openai", name: "OpenAI", baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", envKey: "OPENAI_API_KEY", wireApi: "responses" },
   // Built-in OSS providers (codex --oss --local-provider <id>). Both speak the
   // Responses wire in current Codex; Ollama/LM Studio added Responses endpoints.
   ollama: { id: "ollama", name: "Ollama (local)", baseUrl: "http://localhost:11434/v1", wireApi: "responses", local: true },
@@ -150,40 +148,29 @@ function decodeResponse(p: ModelProviderInfo, raw: Record<string, unknown>): Ite
   return out;
 }
 
-// ── Transport: a scripted dialect-aware backend offline; the real API online ─
-function fakeBackend(p: ModelProviderInfo, body: Record<string, unknown>): Record<string, unknown> {
-  // ONE shared "model brain": turn 1 calls shell once, then answers citing who served it.
-  const answer = `[offline demo] Done — ran one shell call. Served by ${p.name} at ${p.baseUrl} ` +
-    `over wire_api=${p.wireApi}${p.local ? " (a LOCAL model — no OpenAI involved)" : ""}. The loop above never changed.`;
-  const cmd = { command: `echo '${p.id} backend reached'` };
-  if (p.wireApi === "responses") {
-    const done = (body.input as Item[]).some((i) => "type" in i && i.type === "function_call_output");
-    return done
-      ? { output: [{ type: "message", content: [{ type: "output_text", text: answer }] }] }
-      : { output: [{ type: "function_call", id: "c1", call_id: "c1", name: "shell", arguments: JSON.stringify(cmd) }] };
-  }
-  const done = (body.messages as Record<string, unknown>[]).some((m) => m.role === "tool");
-  return done
-    ? { choices: [{ message: { role: "assistant", content: answer } }] }
-    : { choices: [{ message: { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "shell", arguments: JSON.stringify(cmd) } }] } }] };
-}
-
+// ── Transport: send the provider's native wire request ─────────────────────
 async function callProvider(p: ModelProviderInfo, req: CodexRequest): Promise<Item[]> {
   const { url, body } = encodeRequest(p, req);
+  const apiKey = p.envKey ? process.env[p.envKey] : undefined;
+  if (p.envKey && !apiKey) throw new Error(`Set ${p.envKey} for provider "${p.id}".`);
   console.log(dim(`  → ${p.wireApi}  POST ${url}`));
-  console.log(dim(`    ${JSON.stringify(body).slice(0, 120)}…`));
-  if (!OFFLINE && p.id === "openai") {
-    const client = new OpenAI(); // real Responses API — the provider's native wire
-    const resp = await client.responses.create({ model: req.model, instructions: req.instructions, input: req.input as never, tools: req.tools });
-    return resp.output as unknown as Item[];
-  }
-  return decodeResponse(p, fakeBackend(p, body)); // local/custom/chat: scripted backend
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) throw new Error(`Provider ${p.id}: HTTP ${response.status} — ${await response.text()}`);
+  return decodeResponse(p, await response.json() as Record<string, unknown>);
 }
 
 // ── The agent loop (s01) — provider-agnostic, one line unchanged ────────────
 async function agentLoop(p: ModelProviderInfo, task: string): Promise<void> {
   const input: Item[] = [{ role: "user", content: task }];
-  const model = p.local ? "gpt-oss:20b" : process.env.MODEL_ID ?? "gpt-5-codex";
+  const model = process.env.MODEL_ID ?? (p.local ? "gpt-oss:20b" : "gpt-5-codex");
   for (let step = 0; step < 8; step++) {
     const output = await callProvider(p, { model, instructions: "You are Codex. Use the shell tool, act, then report.", input, tools: TOOLS });
     input.push(...output);
@@ -200,17 +187,18 @@ async function agentLoop(p: ModelProviderInfo, task: string): Promise<void> {
   }
 }
 
-// ── Entry point: the SAME task over four providers ──────────────────────────
+// ── Entry point: choose a provider, or comma-separated providers ──────────────────────────
 async function main(): Promise<void> {
-  defineProvider("corp", { name: "Corp Gateway", baseUrl: "https://llm.corp.example/v1", envKey: "CORP_API_KEY", wireApi: "responses" });
+  defineProvider("corp", { name: "Corp Gateway", baseUrl: process.env.CORP_BASE_URL ?? "https://llm.corp.example/v1", envKey: "CORP_API_KEY", wireApi: "responses" });
   defineProvider("legacy-chat", { name: "Legacy Chat-only", baseUrl: "http://localhost:8000/v1", wireApi: "chat" });
 
   console.log("s26: Local Models & Custom Providers — one loop, any backend");
-  console.log(OFFLINE ? "Offline demo: scripted backends. Same task, four providers:\n" : "OPENAI_API_KEY set: OpenAI run is real; local/chat runs stay scripted.\n");
+  console.log("Requests go to the selected provider. Set MODEL_PROVIDER and MODEL_ID to choose a backend.\n");
 
   const task = "check the backend and tell me what served you";
-  for (const id of ["openai", "corp", "ollama", "legacy-chat"]) {
-    const p = REGISTRY[id];
+  for (const id of (process.env.MODEL_PROVIDER ?? "openai").split(",")) {
+    const p = REGISTRY[id.trim()];
+    if (!p) throw new Error(`Unknown provider: ${id}`);
     console.log(cyan(`── provider: ${p.id} (${p.name}) ──`));
     assertCodexCompatible(p);
     await agentLoop(p, task);

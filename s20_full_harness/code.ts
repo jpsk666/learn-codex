@@ -31,7 +31,7 @@
  *
  * Run it (self-running narrated demo, no input needed):
  *     npm install
- *     npx tsx s20_full_harness/code.ts          # offline scripted model
+ *     npx tsx s20_full_harness/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s20_full_harness/code.ts   # real model
  */
 
@@ -42,7 +42,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 // An isolated workspace so the demo can write files without touching the repo.
 // sandbox_mode = "workspace-write": reads anywhere, writes only under WORKSPACE.
@@ -140,7 +139,7 @@ register(
 // ── s19 · MCP bridge: connect to an MCP server, expose its tools ───────────
 // Real Codex spawns `mcp_servers` over stdio JSON-RPC, lists tools, and names
 // them mcp__<server>__<tool>. Here the "server" is an in-process mock so the
-// demo runs offline; the bridge + naming + dispatch are the real pattern.
+// bridge stays self-contained; the bridge + naming + dispatch are the real pattern.
 const MCP_SERVERS: Record<string, { tools: FnTool[]; call(tool: string, args: Record<string, any>): string }> = {
   docs: {
     tools: [fn("search", "Search the local Codex course notes.", obj({ query: { type: "string" } }, ["query"]))],
@@ -180,7 +179,7 @@ const withSandbox =
   };
 
 // ── s03 · approval layer (approval_policy = on-request) ────────────────────
-// In a real session "ask" pauses for a human y/n. The offline demo auto-answers:
+// In a real session "ask" pauses for a human y/n. This teaching approval policy auto-answers:
 // destructive commands are refused, everything else is approved — so you can see
 // both branches without a human attached.
 type Verdict = "allow" | "ask";
@@ -221,59 +220,24 @@ const withMemory =
     return output;
   };
 
-// ── Model adapter: real Responses API, or the offline scripted model ───────
-const openai = OFFLINE ? null : new OpenAI();
+// ── Model adapter: Responses API ───────
+const openai = new OpenAI();
 const INSTRUCTIONS =
   `You are a full Codex-style coding agent working in ${WORKSPACE}. ` +
   `Plan with update_plan, use tools, delegate research to a sub-agent, and finish.`;
 
 async function rawModel(input: unknown[], isChild: boolean): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: isChild ? "Answer the subtask concisely." : INSTRUCTIONS,
-      input: input as never,
-      tools: isChild ? [] : TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return isChild ? childModel(input) : offlineModel(input);
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: isChild ? "Answer the subtask concisely." : INSTRUCTIONS,
+    input: input as never,
+    tools: isChild ? [] : TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 const callModel: ModelFn = (input) => withMemory((i) => rawModel(i, false))(input);
 const callChildModel: ModelFn = (input) => rawModel(input, true);
-
-// The offline script drives ONE tool call per turn through every layer, so the
-// narrated trace shows each mechanism firing exactly once.
-function offlineModel(input: unknown[]): OutputItem[] {
-  const done = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (n: number, name: string, args: Record<string, any>): OutputItem =>
-    ({ type: "function_call", id: `call_${n}`, call_id: `call_${n}`, name, arguments: JSON.stringify(args) });
-    const plan = [
-      { step: "Sketch a plan", status: "completed" },
-      { step: "Try a destructive command (approval should refuse)", status: "in_progress" },
-      { step: "Write notes inside and outside the workspace (sandbox)", status: "pending" },
-      { step: "Search docs via MCP and delegate a summary to a sub-agent", status: "pending" },
-    ];
-  switch (done) {
-    case 0: return [call(1, "update_plan", { plan })];
-    case 1: return [call(2, "shell", { command: "git push --force origin main" })]; // approval denies
-    case 2: return [call(3, "shell", { command: "echo 'building notes...'" })];     // approval ok
-    case 3: return [call(4, "write_file", { path: "/etc/evil.txt", content: "x" })]; // sandbox denies
-    case 4: return [call(5, "write_file", { path: "notes.md", content: "# Agent Loop\nThe loop is still s01.\n" })];
-    case 5: return [call(6, "mcp__docs__search", { query: "agent loop" })];
-    case 6: return [call(7, "spawn_subagent", { task: "In one sentence, what is an agent harness?" })];
-    default:
-      return [{ type: "message", content: [{ type: "output_text", text:
-        `[offline demo] Done. The plan tracked 4 steps; approval refused the force-push, ` +
-        `the sandbox refused the /etc write but allowed notes.md, the MCP docs server answered, ` +
-        `and a sub-agent summarised the concept — all around the same s01 loop. Set OPENAI_API_KEY to drive it for real.` }] }];
-  }
-}
-function childModel(_input: unknown[]): OutputItem[] {
-  return [{ type: "message", content: [{ type: "output_text", text:
-    "A harness is the frame around the model: it executes tool calls and feeds results back so the model can keep acting." }] }];
-}
 
 // ── The core pattern (UNCHANGED since s01): loop until the model stops ─────
 async function agentLoop(input: unknown[], isChild = false): Promise<string> {
@@ -301,7 +265,7 @@ async function agentLoop(input: unknown[], isChild = false): Promise<string> {
 // ── Entry point: a self-running narrated trace ──────────────────────────────
 async function main(): Promise<void> {
   console.log("s20: The Full Harness (Codex-style)");
-  console.log(OFFLINE ? "Offline scripted model — watch each layer fire.\n" : `Model: ${MODEL}.\n`);
+  console.log(`Model: ${MODEL}.\n`);
   console.log(`${C.d}workspace (sandbox root): ${WORKSPACE}${C.x}`);
   connectMcp("docs"); // s19: bridge MCP tools into the registry before the loop
   console.log(`\n${C.b}═══ task: "write short notes about the agent loop" ═══${C.x}\n`);

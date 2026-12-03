@@ -117,7 +117,7 @@ dispatch(name: string, argsJson: string): string {
 }
 ```
 
-**核心洞察**：s01 的 loop、s02 的「按名字分发」全都原封不动。新增的只是**注册表里的条目变多了，且条目的「执行位置」不再只有本机**——有的在 OpenAI 一侧跑（托管），有的驱动外部目标（动作）。对模型来说它们长得一模一样：都是一个有名字、有 JSON 参数的 function tool。离线 demo 里你能看到模型连续调用 `web_search` → `view_image` → `browser_use` → `image_generation` → `computer_use`，全程没碰一下 shell。
+**核心洞察**：s01 的 loop、s02 的「按名字分发」全都原封不动。新增的只是**注册表里的条目变多了，且条目的「执行位置」不再只有本机**——有的在 OpenAI 一侧跑（托管），有的驱动外部目标（动作）。对模型来说它们长得一模一样：都是一个有名字、有 JSON 参数的 function tool。
 
 ---
 
@@ -125,19 +125,19 @@ dispatch(name: string, argsJson: string): string {
 
 > **教学 demo 提示**：本章在系统临时目录造一个 1×1 的真实 PNG（`screenshot.png`）供 `view_image` 打开，并让 `image_generation` 模拟写出一张 `hero.png`。全部发生在临时目录，不碰你的项目。
 
-**无需 API key 也能跑**：离线时脚本化模型按固定脚本依次调用每件内置工具，旁白标注它「真实跑在哪、由什么开启」。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s25_builtin_tools/code.ts                       # 离线 demo
+npx tsx s25_builtin_tools/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s25_builtin_tools/code.ts # 真实模型（走同一注册表）
 ```
 

@@ -155,7 +155,7 @@ function resolveProvider(cfg: TomlTable, id: string) {
 }
 ```
 
-**Core insight**: the offline demo resolves the same embedded `config.toml` under three flag/profile combos and prints **which layer each key came from**. Look at scenario ③ (`--profile deep` plus two `-c` overrides):
+Look at scenario ③ (`--profile deep` plus two `-c` overrides):
 
 ```text
 model                  = gpt-5-pro        ← --profile deep
@@ -174,13 +174,13 @@ provider[gateway] → Corp Gateway · https://llm.corp.example/v1 · key=$GATEWA
 
 > **Teaching demo note**: this chapter parses a **teaching `config.toml` embedded in `code.ts`** — it does not read your real `~/.codex/config.toml` and writes no files. Safe to run.
 
-**No API key needed**: without `OPENAI_API_KEY`, the demo prints each key's value and source layer across three scenarios, and the final "Your turn" block tells you *what request it would send* with the resolved `model`/`effort`/`provider`. Set a key and it actually fires one Responses API call with the resolved values — the transport changes, the resolution doesn't.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

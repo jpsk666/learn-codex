@@ -121,7 +121,7 @@ function listSessions(includeArchived = false): SessionMeta[] {
 }
 ```
 
-**Core insight**: the whole lifecycle never changes the agent's shape — the loop is the same loop, the tools are the same tools. It only mirrors "the in-memory thread array" onto "an append-only log on disk", then defines five operations on that log: **resume = replay and continue; fork = copy under a new id; archive / unarchive = move into / out of a hidden directory; delete = remove the file**. Because every item is persisted the instant it's produced, a dead process loses nothing; because fork is a copy, branches stay independent; because archiving is just a move, nothing is lost. The offline demo walks all five operations, printing the picker's "visible / archived" counts as it goes.
+**Core insight**: the whole lifecycle never changes the agent's shape — the loop is the same loop, the tools are the same tools. It only mirrors "the in-memory thread array" onto "an append-only log on disk", then defines five operations on that log: **resume = replay and continue; fork = copy under a new id; archive / unarchive = move into / out of a hidden directory; delete = remove the file**. Because every item is persisted the instant it's produced, a dead process loses nothing; because fork is a copy, branches stay independent; because archiving is just a move, nothing is lost.
 
 ---
 
@@ -129,13 +129,13 @@ function listSessions(includeArchived = false): SessionMeta[] {
 
 > **Teaching demo note**: this chapter **really writes files** — it creates, copies, moves, and deletes several `rollout-*.jsonl` files in the session store (the system temp dir by default; override with `CODEX_SESSIONS`), and runs the model's `echo` commands.
 
-**No API key needed**: without `OPENAI_API_KEY`, the chapter is a **self-running, narrated demo** that walks the full lifecycle — new session → resume → fork → list → archive → unarchive → delete — with no input required.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

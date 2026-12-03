@@ -84,19 +84,19 @@ input.push({ type: "function_call_output", call_id: call.call_id, output: result
 
 ## 试一下
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，内置离线模型会把「父 Agent 委派 → 子 Agent 用干净上下文查 `package.json` → 只把结论带回主线」完整演一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s06_subagents/code.ts                # 离线 demo 模型
+npx tsx s06_subagents/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s06_subagents/code.ts   # 真实模型
 ```
 

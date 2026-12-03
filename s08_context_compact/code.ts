@@ -26,7 +26,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s08_context_compact/code.ts                       # offline demo (no key)
+ *     npx tsx s08_context_compact/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s08_context_compact/code.ts # real model
  */
 
@@ -35,7 +35,6 @@ import { execSync } from "node:child_process";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent running in ${CWD}. ` +
@@ -93,64 +92,33 @@ function runShell(command: string): string {
 }
 
 // ── Model adapter ───────────────────────────────────────────────────────────
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// Offline stand-in: each turn runs one shell command with chunky output, then
-// wraps up. If a compact summary is visible in the thread, it acknowledges it —
-// proof the summary (not the dropped originals) is what the model now sees.
-let callSeq = 0;
-function offlineModel(input: unknown[]): OutputItem[] {
-  const last = input[input.length - 1] as { type?: string } | undefined;
-  if (last?.type === "function_call_output") {
-    const sawSummary = input.some((i) =>
-      JSON.stringify(i).includes("compacted into this summary")
-    );
-    const text = sawSummary
-      ? "[offline demo] Earlier turns were compacted into a summary I can still see, and I kept working from it."
-      : "[offline demo] Phase complete — ran the verbose step log.";
-    return [{ type: "message", content: [{ type: "output_text", text }] }];
-  }
-  const command =
-    `node -e "console.log(Array.from({length:70},(_,i)=>'step '+String(i).padStart(2,'0')+' done').join('\\n'))"`;
-  const id = `call_${++callSeq}`;
-  return [{ type: "function_call", id, call_id: id, name: "shell", arguments: JSON.stringify({ command }) }];
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions: INSTRUCTIONS,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "medium" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── NEW in s08: summarize old turns, drop the originals ────────────────────
-// Ask the model to compress the old turns into a short brief. Offline we return
-// a scripted brief so the demo is deterministic.
+// Ask the model to compress the old turns into a short brief.
 async function summarize(oldTurns: unknown[]): Promise<string> {
   const transcript = oldTurns.map((i) => JSON.stringify(i)).join("\n");
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        "Summarize this coding-agent transcript in at most 5 bullets. Keep the " +
-        "current goal, files touched and pending work. Respond with text only.",
-      input: transcript,
-    });
-    const item = (resp.output as unknown as OutputItem[]).find((i) => i.type === "message");
-    return item?.content?.find((c) => c.type === "output_text")?.text ?? "(empty summary)";
-  }
-  const calls = oldTurns.filter((i) => (i as { type?: string }).type === "function_call").length;
-  return (
-    `[offline summary] The agent ran ${calls} shell command(s) over the earlier turns; ` +
-    `each printed a verbose step log. The current goal and the most recent turn are kept verbatim.`
-  );
+
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      "Summarize this coding-agent transcript in at most 5 bullets. Keep the " +
+      "current goal, files touched and pending work. Respond with text only.",
+    input: transcript,
+  });
+  const item = (resp.output as unknown as OutputItem[]).find((i) => i.type === "message");
+  return item?.content?.find((c) => c.type === "output_text")?.text ?? "(empty summary)";
 }
 
 // Collapse everything before the latest user message into one compact item.
@@ -203,9 +171,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s08: Auto-Compaction (Codex-style)");
   console.log(
-    OFFLINE
-      ? `Offline demo model. Token budget ${TOKEN_BUDGET} — watch the thread grow, then compact.\n`
-      : `Model: ${MODEL}. Token budget ${TOKEN_BUDGET} — watch the thread grow, then compact.\n`
+    `Model: ${MODEL}. Token budget ${TOKEN_BUDGET} — watch the thread grow, then compact.\n`
   );
 
   const script = [

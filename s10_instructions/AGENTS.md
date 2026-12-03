@@ -18,6 +18,6 @@ no harness code changes needed.
 
 ## Gotchas
 
-- Every chapter must run offline (no API key) against the scripted model.
+- Model-backed chapters use the configured real API. Validate without credentials using type-check and syntax checks.
 - Keep demos self-contained: a reader should understand one chapter without
   reading the others.

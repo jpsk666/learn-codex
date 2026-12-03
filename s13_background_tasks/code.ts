@@ -22,7 +22,7 @@
  *
  * Run it:
  *     npm install
- *     npx tsx s13_background_tasks/code.ts          # offline demo: build in bg, harvest later
+ *     npx tsx s13_background_tasks/code.ts          # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s13_background_tasks/code.ts   # real model
  */
 
@@ -32,7 +32,6 @@ import * as readline from "node:readline";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
 const CWD = process.cwd();
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 const INSTRUCTIONS =
   `You are a coding agent in ${CWD}. For a slow command (build, test, install, deploy), ` +
@@ -120,41 +119,14 @@ type OutputItem = {
   type: string; id?: string; call_id?: string; name?: string; arguments?: string;
   content?: { type: string; text?: string }[];
 };
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(input: unknown[]): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL, instructions: INSTRUCTIONS, input: input as never, tools: TOOLS,
-      reasoning: { effort: "medium" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input);
-}
-
-// ── Offline demo: detach a build, work meanwhile, harvest on a later turn ───
-function offlineModel(input: unknown[]): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  const call = (name: string, args: Record<string, unknown>): OutputItem => ({
-    type: "function_call", id: `call_${ran}`, call_id: `call_${ran}`, name, arguments: JSON.stringify(args),
+  const resp = await openai.responses.create({
+    model: MODEL, instructions: INSTRUCTIONS, input: input as never, tools: TOOLS,
+    reasoning: { effort: "medium" },
   });
-  const script: Array<[string, Record<string, unknown>]> = [
-    ["run_background", { command: "sleep 1.5 && echo 'build artifacts ready'" }], // detached
-    ["shell", { command: "echo 'meanwhile: reading package.json'" }],              // fast, sync
-    ["check_background", { id: "bg_1" }],                                          // too soon → running
-    ["shell", { command: "sleep 2 && echo 'meanwhile: ran the linter'" }],         // more work
-    ["check_background", { id: "bg_1" }],                                          // now → done, harvest
-  ];
-  if (ran < script.length) return [call(...script[ran])];
-  return [{
-    type: "message",
-    content: [{ type: "output_text", text:
-      `[offline demo] I detached the slow build with run_background (got bg_1) instead of ` +
-      `blocking on it. While it ran, I did two fast foreground tasks. My first check_background ` +
-      `came back "still running"; after more work, the second check harvested the output — ` +
-      `"build artifacts ready". I never sat idle waiting. Set OPENAI_API_KEY for a real model.` }],
-  }];
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The agent loop: s01's loop + a dispatch map (from s02) ──────────────────
@@ -187,9 +159,7 @@ async function agentLoop(input: unknown[]): Promise<void> {
 async function main(): Promise<void> {
   console.log("s13: Async Background Execution (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Type a goal with a slow step, or q to quit.\n"
-      : `Model: ${MODEL}. Type a goal with a slow step, or q to quit.\n`
+    `Model: ${MODEL}. Type a goal with a slow step, or q to quit.\n`
   );
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
   const thread: unknown[] = [];

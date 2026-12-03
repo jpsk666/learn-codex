@@ -1,21 +1,21 @@
 #!/usr/bin/env tsx
 /**
- * scripts/run-all.ts — offline smoke test for every chapter.
+ * Type-check and syntax-check chapters without executing model or tool calls.
+ * Use --live for real-provider smoke tests with configured credentials.
  *
- * Runs each sNN_slug/code.ts with no API key (the built-in offline demo model)
- * and a bounded stdin, and reports pass/fail. A chapter "passes" if the process
- * exits with code 0 within the timeout.
- *
- *   npm test            # run all chapters
- *   npx tsx scripts/run-all.ts s05 s12   # run a subset
+ *   npm test
+ *   npm test -- s05 s12
+ *   npm test -- --live s01
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TIMEOUT_MS = 45_000;
+const LIVE = process.argv.includes("--live");
+const TIMEOUT_MS = 180_000;
 
 function chapterDirs(): { id: string; dir: string }[] {
   const all = fs
@@ -24,21 +24,22 @@ function chapterDirs(): { id: string; dir: string }[] {
     .map((e) => ({ id: e.name.slice(0, 3), dir: e.name }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  const wanted = process.argv.slice(2);
+  const wanted = process.argv.slice(2).filter((arg) => arg !== "--live");
   if (wanted.length === 0) return all;
   return all.filter((c) => wanted.includes(c.id));
 }
 
 function runChapter(dir: string): Promise<{ code: number | null; tail: string }> {
   return new Promise((resolve) => {
-    const child = spawn("npx", ["tsx", path.join(dir, "code.ts")], {
+    const child = spawn(process.execPath, ["--import", "tsx", path.join(dir, "code.ts")], {
       cwd: ROOT,
-      env: { ...process.env, OPENAI_API_KEY: "", CODEX_OFFLINE: "1" },
+      env: process.env,
     });
     let out = "";
     child.stdout.on("data", (d) => (out += String(d)));
     child.stderr.on("data", (d) => (out += String(d)));
     // Feed a generic task then quit, in case the chapter runs a REPL.
+    child.stdin.on("error", () => {}); // The model client may fail before it reads stdin.
     child.stdin.write("summarize the current directory\nq\n");
     child.stdin.end();
 
@@ -54,9 +55,22 @@ function runChapter(dir: string): Promise<{ code: number | null; tail: string }>
   });
 }
 
+function checkSyntax(file: string): { code: number | null; tail: string } {
+  const { outputText } = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  });
+  const result = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+    cwd: ROOT, encoding: "utf8", input: outputText,
+  });
+  return { code: result.status, tail: result.stderr || result.error?.message || "" };
+}
+
 async function main(): Promise<void> {
   const chapters = chapterDirs();
-  console.log(`Running ${chapters.length} chapter(s) offline...\n`);
+  if (chapters.length === 0) throw new Error("No matching chapters.");
+  const typecheck = spawnSync(process.execPath, [path.join(ROOT, "node_modules/typescript/bin/tsc"), "--noEmit"], { cwd: ROOT, stdio: "inherit" });
+  if (typecheck.status !== 0) process.exit(1);
+  console.log(`Checking ${chapters.length} chapter(s) (${LIVE ? "real providers" : "syntax only; no model requests"})...\n`);
   let failed = 0;
   for (const c of chapters) {
     const file = path.join(ROOT, c.dir, "code.ts");
@@ -65,7 +79,8 @@ async function main(): Promise<void> {
       failed++;
       continue;
     }
-    const { code, tail } = await runChapter(c.dir);
+    const result = LIVE ? await runChapter(c.dir) : checkSyntax(file);
+    const { code, tail } = result;
     if (code === 0) {
       console.log(`  ✓ ${c.id} (${c.dir})`);
     } else {

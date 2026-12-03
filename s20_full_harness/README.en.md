@@ -132,26 +132,26 @@ So one tool call's full journey is **memory → loop → sandbox → approval �
 
 > **Teaching demo note**: this chapter builds its workspace in an isolated temp directory (the sandbox root) and writes `notes.md` and `rollout.jsonl` there — it never touches your repo. The sandbox refusing to write outside the workspace is exactly it doing its job.
 
-**No API key needed**: without `OPENAI_API_KEY`, a scripted offline model issues just **one** tool call per turn, so the narrated trace lights up each layer exactly once — approval refuses once, the sandbox refuses once, a sub-agent runs once, MCP answers once.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run** (self-running demo, no input needed):
 
 ```sh
-npx tsx s20_full_harness/code.ts                # offline scripted model — watch each layer fire
+npx tsx s20_full_harness/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s20_full_harness/code.ts   # real model, same layers around live output
 ```
 
 Three ways to play:
 
-1. Run the offline demo and read the narration line by line: which lines are the **loop** talking (`⚙` and the final answer), and which are the **layers** (`[approval]` / `[sandbox]` / `[plan]` / `[mcp]` / `[subagent]` / `[memory]`).
-2. Set a real `OPENAI_API_KEY` and run again: the offline script is bypassed, but `dispatch`, `withMemory` and the whole layered structure wrap the live model's output unchanged.
+1. Run the model run and read the narration line by line: which lines are the **loop** talking (`⚙` and the final answer), and which are the **layers** (`[approval]` / `[sandbox]` / `[plan]` / `[mcp]` / `[subagent]` / `[memory]`).
+2. Set a real `OPENAI_API_KEY` and run again: the model instructions is bypassed, but `dispatch`, `withMemory` and the whole layered structure wrap the live model's output unchanged.
 3. Change one thing and re-run: swap the hardcoded `task` in `main()`, or tweak `classify()` / `writeTarget()`, and watch the allow/deny decisions of approval and sandbox shift.
 
 Watch for: approval and the sandbox each say "no" once, yet the loop never stops — the error is fed back as an ordinary result and the model carries on. That is "many mechanisms, one loop."
@@ -205,7 +205,7 @@ The chapter's `withMemory` appends each turn's output to `rollout.jsonl`. Codex'
 <details>
 <summary>6. What the chapter simplified (an honest list)</summary>
 
-To keep the demo runnable offline and focused on *layering* itself, this chapter made these simplifications:
+Observe the mechanism with the configured model; tool requests and outputs depend on the task.
 
 - **Sub-agents** use an in-process child loop (fresh context, summary-only return) to demonstrate the general pattern; Codex's own sub-agent / multi-agent capabilities are still evolving, and cloud tasks isolate work with git worktrees (see s18).
 - **MCP** uses an in-process mock server, dropping the stdio JSON-RPC transport; the bridging, naming and dispatch are real.

@@ -21,7 +21,7 @@
  * slash commands, route each to a harness function. The s01 loop never changes —
  * dispatch only decides *which door you came in through*.
  *
- * Run it (offline, no key needed — a scripted model drives the loop):
+ * Run it (configure the model provider first):
  *     npm install
  *     npx tsx s21_codex_cli/code.ts                    # narrated TUI-session demo
  *     npx tsx s21_codex_cli/code.ts exec "fix the bug" # one non-interactive run
@@ -34,8 +34,6 @@ import { execSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
 
 type Effort = "low" | "medium" | "high";
 type Approval = "untrusted" | "on-failure" | "on-request" | "never";
@@ -90,7 +88,7 @@ function runShell(s: Session, command: string): string {
   }
 }
 
-// ── Model adapter: real Responses API, or a scripted offline stand-in ────────
+// ── Model adapter: Responses API ────────
 type OutputItem = {
   type: string;
   id?: string;
@@ -100,36 +98,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 
-const openai = OFFLINE ? null : new OpenAI();
+const openai = new OpenAI();
 
 async function callModel(s: Session): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: s.model, // whatever /model (or -c model=) set
-      instructions: `You are Codex, a coding agent in ${s.workspace}. Use the shell tool. Act, don't explain.`,
-      input: s.thread as never,
-      tools: TOOLS,
-      reasoning: { effort: s.effort }, // whatever /model set
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(s);
-}
-
-// Offline stand-in: one shell call, then an answer that *cites the session's
-// current model/effort* so you can watch /model take effect on the next turn.
-function offlineModel(s: Session): OutputItem[] {
-  const ran = s.thread.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    return [
-      { type: "function_call", id: "c1", call_id: "c1", name: "shell", arguments: JSON.stringify({ command: "git diff --stat && echo '---' && ls" }) },
-    ];
-  }
-  const text =
-    `[offline demo] Done — one shell call inspected the workspace. This turn ran on ` +
-    `model=${s.model} at effort=${s.effort} (approval=${s.approval}, sandbox=${s.sandbox}). ` +
-    `Set OPENAI_API_KEY for a real model; the dispatch layer is identical.`;
-  return [{ type: "message", content: [{ type: "output_text", text }] }];
+  const resp = await openai.responses.create({
+    model: s.model, // whatever /model (or -c model=) set
+    instructions: `You are Codex, a coding agent in ${s.workspace}. Use the shell tool. Act, don't explain.`,
+    input: s.thread as never,
+    tools: TOOLS,
+    reasoning: { effort: s.effort }, // whatever /model set
+  });
+  return resp.output as unknown as OutputItem[];
 }
 
 // ── The core loop, unchanged: keep calling tools until the model stops ──────
@@ -279,7 +258,7 @@ async function main(): Promise<void> {
 
   const s = newSession(makeWorkspace());
   console.log("s21: The Codex CLI Surface — one dispatch layer over the harness");
-  console.log(OFFLINE ? "Offline demo model. A scripted session drives every door:\n" : "Real model. Scripted session:\n");
+  console.log("Real model. Scripted session:\n");
 
   // The exact lines a user would type; each goes through the same dispatch().
   const script = [

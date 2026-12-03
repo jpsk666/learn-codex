@@ -113,21 +113,21 @@ await drain;                              // 等队列清空再退出
 
 ## 试一下
 
-> **教学 demo 提示**：offline demo 会执行只读 shell 命令（`git status` 等）。建议在临时目录里运行；真实的审批 + 沙箱见 s03/s04。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置的离线脚本化模型——它会按任务挑一条只读命令、执行、再汇报，把「触发 → 入队 → 派发 → 跑一轮」完整走一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s14_automations/code.ts                # 离线 demo 模型
+npx tsx s14_automations/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s14_automations/code.ts   # 真实模型
 ```
 

@@ -137,7 +137,7 @@ const resp = await openai.responses.create({
 });
 ```
 
-**核心洞察**：prompt 不再是焊死的字符串，而是运行时的「文本合并 + 配置解析」。换项目（换一份 `AGENTS.md`）或换档位（换一个 `--profile`），同一个 harness 的行为就变了。离线 demo 里，本章自带的 `AGENTS.md` 要求「收尾前先跑 `git status`」，脚本化模型照做了——这证明拼装出来的 prompt 真的驱动了模型的行为，而不是一段摆设。
+**核心洞察**：prompt 不再是焊死的字符串，而是运行时的「文本合并 + 配置解析」。换项目（换一份 `AGENTS.md`）或换档位（换一个 `--profile`），同一个 harness 的行为就变了。
 
 ---
 
@@ -145,13 +145,13 @@ const resp = await openai.responses.create({
 
 > **教学 demo 提示**：本章会从 `s10_instructions/AGENTS.md` 读项目指令，并执行模型生成的 `git status` 命令。在本仓库或一个临时 git 仓库里跑都可以。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章的离线 demo 启动时会打印「拼装好的 system prompt」（两层都在）和解析出的 `model / effort / approval / sandbox`；随后脚本化模型会照 `AGENTS.md` 的规矩先跑一次 `git status`。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：

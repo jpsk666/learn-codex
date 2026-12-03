@@ -66,7 +66,7 @@ for (let i = thread.length - 1; i >= 0; i--) {
 if (split === 0) return; // 历史还不够老，没什么可压
 ```
 
-**第 3 步**：把切出来的旧历史总结成一段 brief（调一次模型；离线时返回脚本化摘要），包成一条新的 user 消息。
+**第 3 步**：把切出来的旧历史总结成一段 brief（调一次模型），包成一条新的 user 消息。
 
 ```ts
 const oldTurns = thread.slice(0, split);
@@ -110,27 +110,27 @@ async function compactThread(thread: unknown[]): Promise<void> {
 }
 ```
 
-**核心洞察**：压缩没有改变 agent 的形状——循环还是那个循环，工具还是那些工具。它只是在「调用模型」之前加了一道「腾地方」的闸门。离线 demo 会连着跑好几个「阶段」，每个阶段都往 thread 里灌一大段 verbose 输出，你能清楚看到 token 数一路涨过预算、触发 `[auto-compact]`，然后从 700 多掉回几十——而 agent 依旧接着干活，因为它看到的「过去」已经换成了那条摘要。
+**核心洞察**：压缩没有改变 agent 的形状——循环还是那个循环，工具还是那些工具。它只是在「调用模型」之前加了一道「腾地方」的闸门。
 
 ---
 
 ## 试一下
 
-> **教学 demo 提示**：代码会执行模型生成的 shell 命令（离线 demo 里只是一条打印日志的 `node -e`）。建议在一个临时目录里运行。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章用一个内置的「离线脚本化模型」连着跑 5 个脚本化阶段，每个阶段都往 thread 里灌一大段 verbose 输出，第二、三阶段就会触发压缩，你能完整看到 `[auto-compact]` 发生。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s08_context_compact/code.ts                # 离线 demo 模型
+npx tsx s08_context_compact/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s08_context_compact/code.ts   # 真实模型
 ```
 

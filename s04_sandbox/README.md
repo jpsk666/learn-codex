@@ -104,13 +104,13 @@ for (const call of calls) {
 
 > **教学 demo 提示**：代码会在当前目录创建 `agent_scratch/` 并写入文件，还会**故意尝试**写 `../s04_outside.txt`（越界，将被沙箱拦下）。建议在临时测试目录里运行。
 
-**无需 API key 也能跑**：默认 `sandbox_mode=workspace-write`。离线模型会在**同一轮**发起 4 个调用——工作区内写入、读回、越界写 `../`、以及一条写入的 shell 命令，让你看清「界内放行、越界被拒」。用环境变量切换三档各试一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：

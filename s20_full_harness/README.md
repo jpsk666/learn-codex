@@ -132,26 +132,26 @@ const withMemory = (next: ModelFn): ModelFn => async (input) => {
 
 > **教学 demo 提示**：本章会在一个独立的临时目录里建工作区（沙箱根），把 `notes.md` 和 `rollout.jsonl` 写在那里——不会碰你的仓库。沙箱拒绝写工作区之外的路径，这正是它该干的。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章用一个「离线脚本化模型」每轮只发**一个**工具调用，让旁白 trace 把每一层恰好各点着一次——审批拒一次、沙箱拒一次、子代理跑一次、MCP 答一次。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**（自我演示，无需输入）：
 
 ```sh
-npx tsx s20_full_harness/code.ts                # 离线脚本化模型，看每层何时触发
+npx tsx s20_full_harness/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s20_full_harness/code.ts   # 真实模型，同样的层包住真实输出
 ```
 
 试试这三种玩法：
 
-1. 直接跑离线 demo，逐行读旁白：哪几行是**循环**在说话（`⚙` 和最终答案），哪几行是**层**在说话（`[approval]` / `[sandbox]` / `[plan]` / `[mcp]` / `[subagent]` / `[memory]`）。
-2. 设上真实 `OPENAI_API_KEY` 再跑：离线脚本被旁路，但 `dispatch`、`withMemory`、整个分层结构原样包住真实模型的输出。
+1. 直接跑模型运行，逐行读旁白：哪几行是**循环**在说话（`⚙` 和最终答案），哪几行是**层**在说话（`[approval]` / `[sandbox]` / `[plan]` / `[mcp]` / `[subagent]` / `[memory]`）。
+2. 设上真实 `OPENAI_API_KEY` 再跑：模型提示被旁路，但 `dispatch`、`withMemory`、整个分层结构原样包住真实模型的输出。
 3. 改一处再看：在 `main()` 里换掉写死的 `task`，或调一下 `classify()` / `writeTarget()`，观察审批和沙箱的「放行 / 拒绝」如何随之改变。
 
 观察重点：审批和沙箱各「拒绝」了一次，但循环没有停——错误被当作普通结果喂回去，模型继续。这正是「机制很多，循环一个」。
@@ -205,7 +205,7 @@ OPENAI_API_KEY=sk-... npx tsx s20_full_harness/code.ts   # 真实模型，同样
 <details>
 <summary>六、教学版的取舍（诚实清单）</summary>
 
-为了让 demo 离线可跑、聚焦「分层」本身，本章做了这些简化：
+使用配置的模型观察本节机制，工具调用和输出取决于实际任务。
 
 - **子代理**用进程内的子循环（全新上下文、只回摘要）来演示这个通用模式；Codex 自身的子代理 / 多代理能力仍在演进，云端任务则用 git worktree 做隔离（见 s18）。
 - **MCP** 用进程内 mock server，省掉了 stdio JSON-RPC 传输；桥接、命名、分发是真的。

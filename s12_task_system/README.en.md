@@ -35,7 +35,7 @@ Upgrade the plan from "a thought in the model's head" to a **shared task board h
 | `complete_task` | mark done, `in_progress → completed` | unlocks downstream tasks as a side effect |
 | `shell` | do the real work (create tables, write code, run tests) | interleaves with the task tools |
 
-There's exactly one core rule: **a task may not be claimed until every entry in its `blockedBy` is `completed`**. Ordering no longer relies on the model's memory — it's a hard constraint on the board. In the offline demo you'll see the model try to jump the gun and claim the blocked `t2`, only to be refused by the board; once `t1` completes, `t2` and `t4` unlock automatically.
+There's exactly one core rule: **a task may not be claimed until every entry in its `blockedBy` is `completed`**. Ordering no longer relies on the model's memory — it's a hard constraint on the board.
 
 ---
 
@@ -104,21 +104,21 @@ const DISPATCH: Record<string, (args) => string> = {
 
 ## Try It
 
-> **Teaching demo note**: the offline demo uses `shell` to run `echo` as a stand-in for real work; it touches no real files. The task board lives in process memory and is cleared on exit (persistence is left to s09's rollout).
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: without `OPENAI_API_KEY`, the built-in offline model runs the whole arc — "build a 4-task dependency board → jump the gun and get refused → claim and work in order → unlock downstream."
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s12_task_system/code.ts                # offline demo model
+npx tsx s12_task_system/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s12_task_system/code.ts   # real model
 ```
 

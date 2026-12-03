@@ -35,7 +35,7 @@
 | `complete_task` | 标记完成，`in_progress → completed` | 顺带解锁下游任务 |
 | `shell` | 真正干活（建表、写代码、跑测试） | 与任务工具交替出现 |
 
-核心规则只有一条：**`blockedBy` 里的依赖没全部 `completed`，这个任务就不许认领**。顺序不再靠模型记性，而是板上的一条硬约束。离线 demo 里你能看到：模型想抢跑认领被阻塞的 `t2`，被任务板直接拒绝；等 `t1` 完成，`t2`、`t4` 自动解锁。
+核心规则只有一条：**`blockedBy` 里的依赖没全部 `completed`，这个任务就不许认领**。顺序不再靠模型记性，而是板上的一条硬约束。
 
 ---
 
@@ -104,21 +104,21 @@ const DISPATCH: Record<string, (args) => string> = {
 
 ## 试一下
 
-> **教学 demo 提示**：离线 demo 会用 `shell` 跑 `echo` 模拟干活，不改任何真实文件。任务板保存在进程内存里，退出即清空（持久化留给 s09 的 rollout）。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，内置离线模型会把「建一张 4 任务依赖板 → 抢跑被拒 → 按序认领干活 → 解锁下游」完整演一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s12_task_system/code.ts                # 离线 demo 模型
+npx tsx s12_task_system/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s12_task_system/code.ts   # 真实模型
 ```
 

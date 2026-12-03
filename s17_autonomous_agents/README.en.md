@@ -116,19 +116,19 @@ The core insight: **`scan()` gives you a lead, not a promise.** It tells you "t1
 
 > **Teaching demo note**: the code creates an `s17-scratch-*` directory under the system temp dir (`os.tmpdir()`) and writes each task's artifact file there — it doesn't touch your project files.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — alice and bob wake at the same time, both `scan()` t1, and the winner is decided inside `claim()`'s critical section; the loser moves on to claim t2, narrated throughout.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s17_autonomous_agents/code.ts                # offline demo model
+npx tsx s17_autonomous_agents/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s17_autonomous_agents/code.ts   # real model
 ```
 

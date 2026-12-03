@@ -101,19 +101,19 @@ The core insight: **one id threads the whole round trip**. The request goes out 
 
 > **Teaching demo note**: the code creates an `s16-team-*` scratch directory under the system temp dir (`os.tmpdir()`) and writes each section file there — it doesn't touch your project files.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — the lead broadcasts kickoff, routes three tasks to two teammates, and collects three correlated replies, narrating throughout.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s16_team_protocols/code.ts                # offline demo model
+npx tsx s16_team_protocols/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s16_team_protocols/code.ts   # real model
 ```
 

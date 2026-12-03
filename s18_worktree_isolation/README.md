@@ -108,19 +108,19 @@ for (const t of board.all()) {
 
 > **教学 demo 提示**：代码会在系统临时目录（`os.tmpdir()`）下用 `git init` 建一个**真正的 git 仓库**，再 `worktree add`、`commit`、`merge`，全部发生在该临时目录里，不碰你的项目。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置的离线脚本化模型——alice、bob 各认领一份任务、在各自的 worktree 里改写同一个 `app.txt`，然后演示一次干净合并 + 一次真冲突，全程打印旁白。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s18_worktree_isolation/code.ts                # 离线 demo 模型
+npx tsx s18_worktree_isolation/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s18_worktree_isolation/code.ts   # 真实模型
 ```
 

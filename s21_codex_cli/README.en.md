@@ -118,7 +118,7 @@ async function routeArgv(argv: string[]): Promise<boolean> {
 }
 ```
 
-**Core insight**: this chapter never touched `agentLoop` at all. `/model` just sets `s.model` / `s.effort`, and the next turn's `callModel` picks it up naturally; `exec` is just "skip the REPL, run one prompt and exit"; `review` is just "pre-load a review prompt". **Behind every door is the same harness** — the dispatch layer fully decouples the "command-line surface" from the "agent core". In the offline demo you can see it: after `/model gpt-5-codex high`, the next agent message reports "this turn ran on model=gpt-5-codex at effort=high" — proof that dispatch really did change the harness's behavior.
+**Core insight**: this chapter never touched `agentLoop` at all. `/model` just sets `s.model` / `s.effort`, and the next turn's `callModel` picks it up naturally; `exec` is just "skip the REPL, run one prompt and exit"; `review` is just "pre-load a review prompt". **Behind every door is the same harness** — the dispatch layer fully decouples the "command-line surface" from the "agent core".
 
 ---
 
@@ -126,13 +126,13 @@ async function routeArgv(argv: string[]): Promise<boolean> {
 
 > **Teaching demo note**: this chapter builds a git repo with a change in the system temp dir to act as the "workspace" — it never touches your project.
 
-**No API key needed**: offline, a scripted model drives the loop; `main()` plays back a **pre-written session script** that walks through every door (`/status`, `/model`, `/approvals`, `/diff`, `/init`, a real prompt, `/compact`, `/mcp`, `/quit`).
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

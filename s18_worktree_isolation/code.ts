@@ -25,7 +25,7 @@
  *
  * Run it (self-running narrated demo, builds a temp git repo):
  *     npm install
- *     npx tsx s18_worktree_isolation/code.ts                       # offline demo
+ *     npx tsx s18_worktree_isolation/code.ts                       # requires model credentials
  *     OPENAI_API_KEY=sk-... npx tsx s18_worktree_isolation/code.ts # real model
  */
 
@@ -36,8 +36,8 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 
 const MODEL = process.env.MODEL_ID ?? "gpt-5-codex";
-const OFFLINE = !process.env.OPENAI_API_KEY || process.env.CODEX_OFFLINE === "1";
-const openai = OFFLINE ? null : new OpenAI();
+
+const openai = new OpenAI();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
@@ -116,35 +116,17 @@ type OutputItem = {
   content?: { type: string; text?: string }[];
 };
 async function callModel(input: unknown[], worker: string, task: Task): Promise<OutputItem[]> {
-  if (!OFFLINE && openai) {
-    const resp = await openai.responses.create({
-      model: MODEL,
-      instructions:
-        `You are worker '${worker}' in an isolated git worktree. Call write_file once ` +
-        `to update app.txt for the task, then stop. Act, don't explain.`,
-      input: input as never,
-      tools: TOOLS,
-      reasoning: { effort: "low" },
-    });
-    return resp.output as unknown as OutputItem[];
-  }
-  return offlineModel(input, worker, task);
+  const resp = await openai.responses.create({
+    model: MODEL,
+    instructions:
+      `You are worker '${worker}' in an isolated git worktree. Call write_file once ` +
+      `to update app.txt for the task, then stop. Act, don't explain.`,
+    input: input as never,
+    tools: TOOLS,
+    reasoning: { effort: "low" },
+  });
+  return resp.output as unknown as OutputItem[];
 }
-// Scripted stand-in: rewrite app.txt with this worker's line, then wrap up.
-function offlineModel(input: unknown[], worker: string, task: Task): OutputItem[] {
-  const ran = input.filter((i) => (i as { type?: string }).type === "function_call_output").length;
-  if (ran === 0) {
-    return [{
-      type: "function_call", id: `c_${task.id}`, call_id: `c_${task.id}`, name: "write_file",
-      arguments: JSON.stringify({ filename: "app.txt", content: `base\n${worker}: ${task.title}\n` }),
-    }];
-  }
-  return [{
-    type: "message",
-    content: [{ type: "output_text", text: `[offline demo] ${worker} updated app.txt inside its own worktree.` }],
-  }];
-}
-
 // ── A worker: claim a task, run it INSIDE its own worktree, commit ──────────
 async function worker(name: string, board: TaskBoard, repo: string, root: string): Promise<void> {
   const task = board.claimNext(name);
@@ -177,9 +159,7 @@ async function worker(name: string, board: TaskBoard, repo: string, root: string
 async function main(): Promise<void> {
   console.log("s18: Git Worktree Isolation (Codex-style)");
   console.log(
-    OFFLINE
-      ? "Offline demo model (no OPENAI_API_KEY). Two workers edit the same file in disjoint worktrees.\n"
-      : `Model: ${MODEL}. Two workers edit the same file in disjoint worktrees.\n`
+    `Model: ${MODEL}. Two workers edit the same file in disjoint worktrees.\n`
   );
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "s18-"));

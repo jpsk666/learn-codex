@@ -101,19 +101,19 @@ async collect(total: number): Promise<void> {
 
 > **教学 demo 提示**：代码会在系统临时目录（`os.tmpdir()`）下建一个 `s16-team-*` scratch 目录并写入各小节文件，不碰你的项目文件。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用内置的离线脚本化模型——Lead 广播开工、派三份活给两个队友、按 id 收齐三份回执，全程打印旁白。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s16_team_protocols/code.ts                # 离线 demo 模型
+npx tsx s16_team_protocols/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s16_team_protocols/code.ts   # 真实模型
 ```
 

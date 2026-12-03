@@ -93,19 +93,19 @@ The core insight: **MCP is a "process ↔ tool" translation bridge.** Facing dow
 
 > **Teaching demo note**: the code spawns **two child processes** (itself, with a `--mcp-server` flag) speaking real stdio JSON-RPC — purely local, no network, no key, and it never touches your project files.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in offline scripted model — it calls three bridged tools in sequence: query the knowledge base (`docs.search`, `docs.get_page`, annotated readOnly) and trigger a deploy (`deploy.trigger`, annotated destructive), printing the JSON-RPC traffic throughout.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s19_mcp_servers/code.ts                # offline demo model
+npx tsx s19_mcp_servers/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s19_mcp_servers/code.ts   # real model
 ```
 
@@ -113,7 +113,7 @@ Try these tweaks:
 
 1. Add another tool to `SERVERS.docs.tools` and `handlers` (say `list_pages`), re-run, and watch `tools/list` discover it.
 2. Run with a real key and watch the model pick `mcp__*` tools on its own to answer the same question.
-3. Remove the `mcp__deploy__trigger` call from the offline script and ask something unrelated to deploys — feel why a `(destructive)` tool should go through approval (back to s03).
+3. Remove the `mcp__deploy__trigger` call from the model instructions and ask something unrelated to deploys — feel why a `(destructive)` tool should go through approval (back to s03).
 
 Watch for: does every tool name carry the `mcp__<server>__` prefix? Are the three steps `initialize` → `tools/list` → `tools/call` clearly visible in the log? When the model calls `mcp__docs__search`, is that backed by a JSON-RPC `tools/call` to the `docs` child process?
 

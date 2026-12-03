@@ -155,7 +155,7 @@ function resolveProvider(cfg: TomlTable, id: string) {
 }
 ```
 
-**核心洞察**：离线 demo 把同一份内嵌 `config.toml` 用三种 flag/profile 组合各解析一遍，并打印**每个键来自哪一层**。看场景 ③（`--profile deep` 再叠两个 `-c`）：
+看场景 ③（`--profile deep` 再叠两个 `-c`）：
 
 ```text
 model                  = gpt-5-pro        ← --profile deep
@@ -174,13 +174,13 @@ provider[gateway] → Corp Gateway · https://llm.corp.example/v1 · key=$GATEWA
 
 > **教学 demo 提示**：本章解析的是**内嵌在 `code.ts` 里的一份教学用 `config.toml`**，不读你真实的 `~/.codex/config.toml`，也不写任何文件。放心运行。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，demo 会打印三个场景下每个键的取值与来源层，最后一段「Your turn」会告诉你*将要*用解析出的 `model`/`effort`/`provider` 发什么请求。设了 key，它就真的用解析结果发一次 Responses API 调用——传输变了，解析不变。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：

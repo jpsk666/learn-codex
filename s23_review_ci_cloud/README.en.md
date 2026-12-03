@@ -200,19 +200,19 @@ Codex Cloud moves the same loop into an **isolated cloud environment**: each tas
 
 > **Teaching demo note**: the code `git init`s a **real git repository** in the system temp dir (`os.tmpdir()`), commits a base, writes an uncommitted change with 3 bugs, then runs a headless review on it. Everything happens in the temp dir and never touches your project.
 
-**No API key needed**: this chapter is a **self-running demo** with no REPL. Without `OPENAI_API_KEY` it uses a built-in scripted "reviewer" — it first runs `cat -n src/login.ts` to see line numbers, then returns findings as schema-conforming JSON; the whole time it prints a `codex exec --json`-style event stream to stdout and human narration to stderr.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s23_review_ci_cloud/code.ts                       # offline demo (machine stream + human summary)
+npx tsx s23_review_ci_cloud/code.ts # calls the configured model
 npx tsx s23_review_ci_cloud/code.ts > events.jsonl        # keep only the JSONL event stream on stdout
 npx tsx s23_review_ci_cloud/code.ts 2>/dev/null | jq .    # inspect the machine channel with jq
 OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # real model (schema via Structured Outputs)
@@ -221,8 +221,8 @@ OPENAI_API_KEY=sk-... npx tsx s23_review_ci_cloud/code.ts # real model (schema v
 Try these experiments:
 
 1. Run it directly and tell the two channels apart: the 6 lines of JSONL on stdout (`thread.started` → `turn.completed`) are the machine channel; the timestamped narration on stderr is the human channel. After redirecting `> events.jsonl`, the file should contain **only** the event stream.
-2. Change `BUGGY_TS` (say, fix `shouldLock` and leave only two bugs), run again, and watch the offline reviewer's verdict and finding count change.
-3. Run it with a real key: `--output-schema` goes through the Responses Structured Outputs, so the model is *constrained* to produce valid JSON; compare that with the offline "validate after the fact" approach.
+2. Change `BUGGY_TS` (say, fix `shouldLock` and leave only two bugs), run again, and watch the model reviewer's verdict and finding count change.
+3. Run it with a real key: `--output-schema` goes through the Responses Structured Outputs, so the model is *constrained* to produce valid JSON; compare that with the model-driven "validate after the fact" approach.
 
 Watch for: the final `agent_message`'s `text` is the entire findings JSON; `codexExec` itself doesn't "understand" review at all — swap the `instructions` and prompt and it's a headless executor for any task.
 
@@ -251,14 +251,14 @@ The chapter explains headless as "the same loop minus the REPL". In the real `co
 <details>
 <summary>2. The --json JSONL event stream maps to real event types</summary>
 
-The `thread.started` / `turn.started` / `item.started` / `item.completed` / `turn.completed` / `turn.failed` / `error` events the chapter's `emitEvent` produces, and the item types `command_execution` / `agent_message` / `reasoning` / `file_change` / `mcp_tool_call` / `web_search` / `plan_update`, all come from the official documentation of `codex exec --json` output. The chapter uses a subset (tool calls + the final message) and replaces the real implementation's finer-grained streaming deltas with human narration; `usage` is an estimate offline, whereas the real `turn.completed` carries precise token counts.
+The `thread.started` / `turn.started` / `item.started` / `item.completed` / `turn.completed` / `turn.failed` / `error` events the chapter's `emitEvent` produces, and the item types `command_execution` / `agent_message` / `reasoning` / `file_change` / `mcp_tool_call` / `web_search` / `plan_update`, all come from the official documentation of `codex exec --json` output.
 
 </details>
 
 <details>
 <summary>3. --output-schema lands on the Responses Structured Outputs</summary>
 
-The chapter's online path puts the schema into `text.format = { type: "json_schema", … }`, matching what the real `codex exec --output-schema <FILE>` does: it uses the user's JSON Schema as the response format of the final message so the model is *constrained* to produce valid JSON, rather than validating after the fact and retrying. The chapter keeps a `parseFindings` after-the-fact validation as well, purely to demonstrate the "validate" step under the offline scripted model; in the real implementation the model re-generates when the schema isn't met. `-o/--output-last-message` corresponds to "write only the final message to a file".
+The chapter's online path puts the schema into `text.format = { type: "json_schema", … }`, matching what the real `codex exec --output-schema <FILE>` does: it uses the user's JSON Schema as the response format of the final message so the model is *constrained* to produce valid JSON, rather than validating after the fact and retrying. `-o/--output-last-message` corresponds to "write only the final message to a file".
 
 </details>
 

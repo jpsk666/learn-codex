@@ -137,7 +137,7 @@ async function agentLoop(reg: Registry, prompt: string): Promise<void> {
 }
 ```
 
-**核心洞察**：loop 从 s01 起没动过。装插件只是「往注册表写能力」；钩子只是「在事件点触发命令」。离线 demo 里你会看到：插件 `devtools@local` 一装，注册表多出 1 个技能、4 个钩子、1 个 MCP 服务器；随后 loop 跑起来，`SessionStart` 注入了「删除前要确认」的规约，于是当模型真的想跑 `rm -rf ./dist` 时，`PreToolUse` 防护钩**在它运行之前就拦下了**，而那条安全的 `ls -1` 则被 `PostToolUse` 记进了审计日志。**拦截发生在 loop 周围，不在 loop 里面。**
+**核心洞察**：loop 从 s01 起没动过。装插件只是「往注册表写能力」；钩子只是「在事件点触发命令」。**拦截发生在 loop 周围，不在 loop 里面。**
 
 ---
 
@@ -145,19 +145,19 @@ async function agentLoop(reg: Registry, prompt: string): Promise<void> {
 
 > **教学 demo 提示**：本章不碰文件系统——`shell` 工具只跑 `ls`，那条 `rm -rf` 会被钩子在运行前拦下。
 
-**无需 API key 也能跑**：本章是**自运行演示**，没有 REPL。没有 `OPENAI_API_KEY` 时用脚本化模型驱动 loop：先尝试一条会被防护钩拦下的 `rm -rf`，再跑一条安全的 `ls`，最后收尾——让每种钩子都触发一次。旁白走 stderr。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
 
 ```sh
-npx tsx s24_plugins_apps_hooks/code.ts                       # 离线 demo（插件注册 + 钩子触发轨迹）
+npx tsx s24_plugins_apps_hooks/code.ts # 调用配置的模型
 OPENAI_API_KEY=sk-... npx tsx s24_plugins_apps_hooks/code.ts # 真实模型
 ```
 

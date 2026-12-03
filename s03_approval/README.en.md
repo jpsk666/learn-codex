@@ -101,15 +101,15 @@ All four policies share one `classify`; they differ only in *when to ask*. The k
 
 ## Try It
 
-> **Teaching demo note**: the offline demo has the model attempt an `rm -rf agent_scratch`, which the gate holds for your answer. When piping an answer, put the `y`/`n` after the task (e.g. `printf 'do it\nn\nq\n'`). The code only creates/deletes `agent_scratch/` in the current directory.
+> **Run note**: this chapter calls the configured model and executes its tool requests.
 
-**No API key needed**: the default policy is `on-request`. The offline model issues a safe write and a dangerous `rm -rf` in a **single turn**, so you can see "write allowed, dangerous command held". Flip through all four policies with the env var.
+**Model setup**: set `OPENAI_API_KEY` (and optionally `MODEL_ID`) before running. Tool choices and responses come from the configured model.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:

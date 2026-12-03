@@ -117,7 +117,7 @@ dispatch(name: string, argsJson: string): string {
 }
 ```
 
-**The core insight**: the s01 loop and s02's "dispatch by name" are completely untouched. What's new is only that **the registry has more entries, and an entry's "place of execution" is no longer only your machine** — some run on OpenAI's side (hosted), some drive an external target (action). To the model they all look identical: a function tool with a name and JSON parameters. In the offline demo you'll watch the model call `web_search` → `view_image` → `browser_use` → `image_generation` → `computer_use` in sequence, never once touching the shell.
+**The core insight**: the s01 loop and s02's "dispatch by name" are completely untouched. What's new is only that **the registry has more entries, and an entry's "place of execution" is no longer only your machine** — some run on OpenAI's side (hosted), some drive an external target (action). To the model they all look identical: a function tool with a name and JSON parameters.
 
 ---
 
@@ -125,19 +125,19 @@ dispatch(name: string, argsJson: string): string {
 
 > **Teaching-demo note**: this chapter creates a real 1×1 PNG (`screenshot.png`) in the system temp directory for `view_image` to open, and has `image_generation` simulate writing out a `hero.png`. Everything happens in the temp directory — it never touches your project.
 
-**Runs without an API key**: offline, a scripted model calls each built-in tool in a fixed order, with narration noting "where it really runs, and what turns it on".
+Observe the mechanism with the configured model; tool requests and outputs depend on the task.
 
 **Setup** (first run):
 
 ```sh
 npm install
-cp .env.example .env        # fill in OPENAI_API_KEY and MODEL_ID to run the real model
+export OPENAI_API_KEY="your-api-key"
 ```
 
 **Run**:
 
 ```sh
-npx tsx s25_builtin_tools/code.ts                       # offline demo
+npx tsx s25_builtin_tools/code.ts # calls the configured model
 OPENAI_API_KEY=sk-... npx tsx s25_builtin_tools/code.ts # real model (same registry)
 ```
 

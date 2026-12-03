@@ -121,7 +121,7 @@ function listSessions(includeArchived = false): SessionMeta[] {
 }
 ```
 
-**核心洞察**：整个生命周期都没有改变 agent 的形状——循环还是那个循环，工具还是那些工具。它只是把「thread 这个内存数组」镜像成「磁盘上一个只追加的日志」，再在这份日志上定义五个操作：**resume = 重放后继续；fork = 复制成新 id；archive / unarchive = 挪进 / 挪出隐藏目录；delete = 删文件**。因为每一项都在产生的瞬间落盘，进程死掉不丢数据；因为 fork 是复制，分支互不影响；因为归档只是移动，什么也不丢。离线 demo 会把这五个操作挨个走一遍，并实时打印选择器里「可见 / 归档」的变化。
+**核心洞察**：整个生命周期都没有改变 agent 的形状——循环还是那个循环，工具还是那些工具。它只是把「thread 这个内存数组」镜像成「磁盘上一个只追加的日志」，再在这份日志上定义五个操作：**resume = 重放后继续；fork = 复制成新 id；archive / unarchive = 挪进 / 挪出隐藏目录；delete = 删文件**。因为每一项都在产生的瞬间落盘，进程死掉不丢数据；因为 fork 是复制，分支互不影响；因为归档只是移动，什么也不丢。
 
 ---
 
@@ -129,13 +129,13 @@ function listSessions(includeArchived = false): SessionMeta[] {
 
 > **教学 demo 提示**：本章会**真的写文件**——在 session store（默认系统临时目录，可用 `CODEX_SESSIONS` 改）里创建、复制、移动、删除多个 `rollout-*.jsonl`，也会执行模型生成的 `echo` 命令。
 
-**无需 API key 也能跑**：没有 `OPENAI_API_KEY` 时，本章是**自运行的旁白演示**，自动把「新会话 → resume → fork → 列出 → archive → unarchive → delete」整条生命周期走一遍，无需任何输入。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：

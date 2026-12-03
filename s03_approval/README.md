@@ -101,15 +101,15 @@ if (POLICY === "on-failure" && result.startsWith("Error")) {
 
 ## 试一下
 
-> **教学 demo 提示**：离线 demo 会让模型尝试一次 `rm -rf agent_scratch`，审批门会拦下来等你回答。管道喂答案时把 `y`/`n` 放在任务之后即可（如 `printf 'do it\nn\nq\n'`）。代码只在当前目录创建/删除 `agent_scratch/`。
+> **运行提示**：本章会请求配置的模型，并执行它生成的工具调用。
 
-**无需 API key 也能跑**：默认策略是 `on-request`。离线模型会在**同一轮**里发起一次安全写入 + 一次危险的 `rm -rf`，让你看清「写入放行、危险命令被拦」。用环境变量切换四档策略各试一遍。
+**模型配置**：运行前设置 `OPENAI_API_KEY`，可通过 `MODEL_ID` 选择模型。工具调用与回复由配置的模型生成。
 
 **准备**（首次运行）：
 
 ```sh
 npm install
-cp .env.example .env        # 想跑真实模型就填入 OPENAI_API_KEY 和 MODEL_ID
+export OPENAI_API_KEY="你的 API key"
 ```
 
 **运行**：
